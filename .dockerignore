@@ -1,0 +1,5 @@
+# só o servidor e o site entram na imagem (nada do material da disciplina nem das provas)
+*
+!package.json
+!server
+!site

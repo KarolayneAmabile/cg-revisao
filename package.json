@@ -1,0 +1,11 @@
+{
+  "name": "revisao-cg",
+  "private": true,
+  "type": "module",
+  "description": "Site de revisão de Computação Gráfica (Prova 2) com teoria e flash cards",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "engines": { "node": ">=20" }
+}

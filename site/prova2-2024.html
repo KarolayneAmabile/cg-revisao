@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<title>Prova 2 de 2024 · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html" aria-current="page">Provas</a>
+</nav></header>
+<main>
+<article class="book">
+<p class="small muted" style="font-family:var(--sans);margin-bottom:4px"><a href="provas.html">Provas</a></p>
+<h1>Prova 2 de 2024, resolvida</h1>
+
+<nav class="toc panel"><strong>Questões</strong><ol>
+	<li><a href="#q2">Questão 2: shadow map e a lanterna</a></li>
+	<li><a href="#q3">Questão 3: o emote de 3 segundos</a></li>
+	<li><a href="#q4">Questão 3 (2,0): o emote num avatar glTF</a></li>
+	<li><a href="#anotacoes">O que dizia a anotação de sala</a></li>
+</ol></nav>
+
+<p>A prova cobre os três assuntos da segunda parte: sombras (questão 2), animação (questão 3) e animação com glTF (a segunda questão 3, de 2,0 pontos, que nas anotações de sala aparece como questão 4). O arquivo disponível começa na questão 2. A resolução abaixo segue o raciocínio anotado em sala, completado e corrigido onde ele estava impreciso. Para cada questão há um link para o capítulo correspondente da teoria.</p>
+
+<h2 id="q2">Questão 2: shadow map e a lanterna</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>É exibida abaixo a renderização de uma cena seguindo a técnica de shadow map, assim como visto em sala de aula. Repare que a região entre a cena escura e a clara é delimitada por uma reta. É desejado que seja feito um contorno na região iluminada, simulando uma lanterna. Escreva um pseudocódigo, ou explique os passos necessários, para que tal objetivo seja alcançado. Adicionalmente, explique por que a região iluminada se comporta da maneira exibida.</p></div>
+
+<figure class="fig"><img src="img/p2-2024-lanterna.webp" alt="Cena com chão de madeira e três cubos com sombras; ao fundo, a área fica escura a partir de uma linha reta" width="600" height="470"><figcaption>A cena da questão: a parte iluminada do chão termina numa linha reta, ao fundo.</figcaption></figure>
+
+<h3>Por que a região iluminada termina numa reta</h3>
+
+<p>No shadow mapping, a luz é tratada como uma câmera. Na primeira passada, a cena é renderizada a partir dela, com uma matriz de visão e uma de projeção, e o resultado é uma textura de profundidades. Essa "câmera da luz" tem um volume de visão (o frustum) que é uma caixa, no caso de uma luz direcional com projeção ortográfica, ou uma pirâmide de base retangular, no caso de projeção perspectiva. Em ambos os casos, as faces laterais do frustum são planos, e a sua interseção com o chão é um retângulo ou um quadrilátero. As bordas são, portanto, retas.</p>
+
+<p>Só existe informação de profundidade para o que cai dentro desse volume. Na segunda passada, cada fragmento é levado ao espaço da luz, e as coordenadas <var>s</var> = 0,5·<var>p</var>.xyz/<var>p</var>.w + 0,5 dizem onde consultar o mapa. Para pontos fora do frustum, <var>s</var>.xy sai do intervalo [0, 1] (ou <var>s</var>.z passa de 1, além do far plane). Ali o mapa não tem nada a dizer: conforme o modo de repetição da textura, a consulta repete a borda (<code>CLAMP_TO_EDGE</code>), devolve uma cor de borda ou repete a textura, e a comparação produz um resultado que não corresponde à cena real. Na imagem, esses pontos ficam todos escuros, e a fronteira entre o claro e o escuro é exatamente a projeção de um dos planos do frustum no chão. O shadow map é uma textura, e texturas são retangulares. Nada no algoritmo sabe o que é um cone de luz.</p>
+
+<h3>Como transformar a região numa lanterna</h3>
+
+<p>Para o contorno de uma lanterna, a luz precisa ser modulada por uma máscara circular definida no espaço da luz. O caminho mais simples é uma textura projetiva (às vezes chamada de <em>cookie</em>):</p>
+
+<p>Primeiro, cria-se uma textura com fundo preto e um círculo branco no centro, cuja intensidade cai do centro para a borda como uma gaussiana. Isso pode ser feito uma única vez na CPU, como uma imagem, ou calculado no shader. Depois, no fragment shader da segunda passada, além de consultar o shadow map em <var>s</var>.xy, consulta-se também a máscara nas <em>mesmas</em> coordenadas, já que ambas estão no espaço da luz. Por fim, a máscara multiplica a visibilidade, como uma operação de máscara: o fragmento só recebe as parcelas difusa e especular onde o shadow map diz "iluminado" e a máscara é clara. Fora do frustum, a luz da lanterna é zero. A parcela ambiente continua valendo em toda a cena.</p>
+
+<pre><code>// fragment shader, 2ª passada
+vec3 s = 0.5 * lposition.xyz / lposition.w + 0.5;     // espaço da luz → [0,1]
+bool dentro = all(greaterThanEqual(s, vec3(0.0))) &amp;&amp; all(lessThanEqual(s, vec3(1.0)));
+
+float visibilidade = pcf(shadowMap, s);                 // 0 = sombra, 1 = luz
+float mascara = texture(lanterna, s.xy).r;              // círculo branco gaussiano, fundo preto
+// sem textura: float mascara = 1.0 - smoothstep(0.35, 0.5, distance(s.xy, vec2(0.5)));
+
+float luz = dentro ? visibilidade * mascara : 0.0;
+fragColor = cor * (ambiente + luz * (difusa + especular));</code></pre>
+
+<p>Uma alternativa equivalente, a de um spot light clássico, é comparar o ângulo entre a direção da luz até o fragmento e o eixo da lanterna: se o cosseno for menor que o de um ângulo de corte, o fragmento fica fora do facho, com uma faixa de transição suave entre um ângulo interno e um externo. O resultado visual é o mesmo: a borda reta do frustum continua existindo, mas fica fora do círculo, num lugar que a lanterna já não ilumina.</p>
+
+<p class="small"><a href="sombras.html#lanterna">Teoria: shadow mapping e a lanterna →</a></p>
+
+<h2 id="q3">Questão 3: o emote de 3 segundos</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Considere um personagem 3D que executa a animação de um emote, definida por um clip de 3 segundos de duração, com 60 frames, com keyframes nos frames 0, 15, 30, 45 e 60.</p>
+<p>a) Em muitos sistemas de animação, a taxa de quadros pode variar dependendo do hardware. Como isso pode afetar a suavidade da animação? Qual a solução para garantir que a animação ocorra em 3 segundos (aproximadamente)?</p>
+<p>b) Caso a animação seja reproduzida num sistema a uma taxa de 15 quadros por segundo, qual o processo realizado para a definição da posição do personagem após decorrido 1 segundo de tempo de renderização?</p></div>
+
+<h3>Os números do clipe</h3>
+
+<p>São 60 quadros em 3 segundos: a animação tem 60/3 = 20 quadros por segundo, e cada quadro de animação dura 0,05 s. Os keyframes estão a cada 15 quadros, isto é, a cada 15/20 = 0,75 s, nos instantes 0; 0,75; 1,5; 2,25 e 3,0 s. Os outros 55 quadros não estão guardados: são calculados por interpolação entre os keyframes vizinhos.</p>
+
+<h3>Item a</h3>
+
+<p>Se a animação avançar um quadro de animação a cada quadro renderizado, sua duração passa a depender do hardware. A 60 quadros por segundo, os 60 quadros passariam em 1 s; a 30, em 2 s; a 15, em 4 s. Quando a taxa oscila durante a execução, a velocidade do personagem oscila junto. A suavidade também depende da relação entre as duas taxas. Se a renderização for mais rápida que os 20 quadros por segundo da animação, cabem poses intermediárias entre dois quadros de animação e o movimento fica mais suave. Se for mais lenta, quadros de animação são pulados (<em>frame skipping</em>) e o movimento fica mais "picado", com saltos maiores entre uma pose e outra.</p>
+
+<p>A solução é atrelar a animação ao tempo decorrido, e não ao número de quadros renderizados. A cada quadro, mede-se o delta de tempo desde o quadro anterior, Δ<var>t</var>, e avança-se o relógio da animação por ele: <var>tempo</var> ← <var>tempo</var> + Δ<var>t</var>. O quadro de animação a exibir é <var>tempo</var> × 20, normalmente fracionário, e a pose é obtida interpolando os keyframes que cercam esse instante. Assim a animação dura 3 s em qualquer máquina. No Three.js, isso é <code>mixer.update(clock.getDelta())</code>, como no exemplo da aula.</p>
+
+<h3>Item b</h3>
+
+<p>A 15 quadros por segundo, cada quadro renderizado tem Δ<var>t</var> = 1/15 ≈ 0,0667 s, o equivalente a 20/15 ≈ 1,33 quadro de animação. Como a renderização é mais lenta que a animação, há frame skipping: os quadros exibidos correspondem, aproximadamente, aos quadros de animação 0; 1,33; 2,67; 4; 5,33…, e 5 dos 20 quadros de animação de cada segundo nunca aparecem. Depois de 15 quadros renderizados, o relógio da animação marca 1,0 s, que corresponde ao quadro 1,0 × 20 = 20.</p>
+
+<p>O quadro 20 não é um keyframe. Ele está entre o keyframe 15 (0,75 s) e o keyframe 30 (1,5 s), e a pose sai da interpolação entre os dois, com parâmetro</p>
+
+<div class="eq"><var>t</var> = (20 − 15) / (30 − 15) = (1,0 − 0,75) / (1,5 − 0,75) = 1/3</div>
+
+<p>Para um personagem com esqueleto, isso é feito osso a osso. As translações (e escalas) são interpoladas linearmente, <var>p</var> = <var>p</var><sub>15</sub> + ⅓ (<var>p</var><sub>30</sub> − <var>p</var><sub>15</sub>). As rotações, guardadas como quatérnios, são interpoladas por SLERP, <var>q</var> = SLERP(<var>q</var><sub>15</sub>, <var>q</var><sub>30</sub>, ⅓), que mantém o quatérnio unitário e a velocidade angular constante, sem os problemas de interpolar ângulos de Euler. Com as poses locais de cada osso, compõem-se as matrizes pela hierarquia (pai × filho), multiplicam-se pelas matrizes de bind inversas e aplica-se o skinning aos vértices. É essa a posição do personagem após 1 segundo.</p>
+
+<figure class="fig wide"><div class="scroll">
+<svg viewBox="0 0 640 200" role="img" aria-label="Linha do tempo de 0 a 3 segundos com keyframes a cada 0,75 s; os quadros renderizados a 15 fps caem a cada 1,33 quadro de animação; em 1 segundo, o quadro 20 fica a um terço entre os keyframes 15 e 30" font-family="system-ui, sans-serif" font-size="12">
+	<line x1="30" y1="80" x2="610" y2="80" stroke="var(--text)" stroke-width="2"/>
+	<g fill="var(--accent)"><rect x="24" y="68" width="12" height="24" rx="2"/><rect x="169" y="68" width="12" height="24" rx="2"/><rect x="314" y="68" width="12" height="24" rx="2"/><rect x="459" y="68" width="12" height="24" rx="2"/><rect x="604" y="68" width="12" height="24" rx="2"/></g>
+	<g fill="var(--text)" text-anchor="middle"><text x="30" y="56">K0</text><text x="175" y="56">K15</text><text x="320" y="56">K30</text><text x="465" y="56">K45</text><text x="610" y="56">K60</text><text x="30" y="112">0 s</text><text x="175" y="112">0,75 s</text><text x="320" y="112">1,5 s</text><text x="465" y="112">2,25 s</text><text x="610" y="112">3 s</text></g>
+	<g fill="var(--hard)"><circle cx="30" cy="80" r="3.5"/><circle cx="42.9" cy="80" r="3.5"/><circle cx="55.8" cy="80" r="3.5"/><circle cx="68.7" cy="80" r="3.5"/><circle cx="81.6" cy="80" r="3.5"/><circle cx="94.4" cy="80" r="3.5"/><circle cx="107.3" cy="80" r="3.5"/><circle cx="120.2" cy="80" r="3.5"/><circle cx="133.1" cy="80" r="3.5"/><circle cx="146" cy="80" r="3.5"/><circle cx="158.9" cy="80" r="3.5"/><circle cx="171.8" cy="80" r="3.5"/><circle cx="184.7" cy="80" r="3.5"/><circle cx="197.6" cy="80" r="3.5"/><circle cx="210.4" cy="80" r="3.5"/></g>
+	<circle cx="223.3" cy="80" r="7" fill="var(--again)"/>
+	<line x1="223.3" y1="88" x2="223.3" y2="140" stroke="var(--again)"/>
+	<text x="223.3" y="156" text-anchor="middle" fill="var(--again)" font-weight="700">1 s → quadro 20</text>
+	<text x="223.3" y="172" text-anchor="middle" fill="var(--again)">t = (20 − 15)/(30 − 15) = 1/3 entre K15 e K30</text>
+	<rect x="380" y="130" width="12" height="12" fill="var(--accent)"/><text x="398" y="141" fill="var(--text)">keyframe (a cada 15 quadros)</text>
+	<circle cx="386" cy="160" r="4" fill="var(--hard)"/><text x="398" y="164" fill="var(--text)">quadro renderizado a 15 fps (≈1,33 quadro)</text>
+</svg></div>
+<figcaption>Quinze quadros renderizados levam o relógio a 1,0 s, ou seja, ao quadro 20, a um terço do caminho entre K15 e K30.</figcaption></figure>
+
+<p class="small"><a href="animacao.html#tempo">Teoria: animação independente da taxa de quadros →</a></p>
+
+<h2 id="q4">Questão 3 (2,0): o emote num avatar glTF</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Considere um modelo 3D no formato glTF de um avatar, que possui uma animação de emote com duração de 3 segundos, contendo 60 quadros (frames), e com keyframes nos quadros 0, 15, 30, 45 e 60, distribuídos uniformemente ao longo do tempo da animação. Este modelo foi importado para um jogo em WebGL.</p>
+<p>a) A taxa de quadros pode variar durante a execução da aplicação, o que pode afetar o tempo da animação. Qual a solução que deve ser implementada para garantir que a animação, uma vez iniciada, dure exatamente 3 segundos (aproximadamente)?</p>
+<p>b) Considerando que a solução da letra a) foi implementada, ou seja, a animação ocorre no tempo correto, qual é o processo necessário para determinar a posição do personagem após 1 segundo de tempo de renderização?</p></div>
+
+<p>É a mesma situação da questão anterior, com duas diferenças: o modelo está em glTF, e o item b já supõe que a animação é baseada em tempo. A resposta, portanto, não depende da taxa de quadros da máquina.</p>
+
+<h3>Item a</h3>
+
+<p>A solução é a animação baseada em tempo. Guarda-se o instante em que a animação começou (ou acumula-se um relógio da animação) e, a cada quadro renderizado, calcula-se o delta de tempo desde o quadro anterior. O relógio avança por esse delta, e não por "um quadro". A pose de cada quadro renderizado é a pose da animação naquele instante, calculada por interpolação. Ao atingir 3 s, a animação termina (ou recomeça, se estiver em loop), não importa quantos quadros tenham sido renderizados nesse intervalo.</p>
+
+<p>Há uma alternativa, que é o caminho anotado em sala: o passo fixo. Acumula-se o tempo real decorrido e só se avança a animação quando o acumulado atinge a duração de um quadro de animação (1/20 s). Se o tempo desde o último quadro for menor que isso, a pose não muda; se for maior, avançam-se ⌊acumulado × 20⌋ quadros de uma vez, descontando esse tempo do acumulador. É o frame skipping feito de forma explícita. Funciona, mas desperdiça a suavidade em telas rápidas, porque a pose fica parada entre um quadro de animação e outro. Com keyframes interpolados, a forma contínua (tempo × taxa, fracionário) é a preferível, e é o que o <code>AnimationMixer</code> faz.</p>
+
+<pre><code>// a cada quadro renderizado
+const delta = clock.getDelta();          // segundos desde o quadro anterior
+tempoAnim = Math.min(tempoAnim + delta, 3.0);
+pose = amostrar(clip, tempoAnim);        // interpola os keyframes vizinhos
+// no Three.js, tudo isso é: mixer.update(delta)</code></pre>
+
+<h3>Item b</h3>
+
+<p>Com a solução do item a, após 1 segundo de renderização o relógio da animação marca exatamente <var>tempo</var> = 1,0 s, seja qual for a taxa de quadros. Num arquivo glTF, cada animação é formada por <em>canais</em> e <em>samplers</em>. Cada canal aponta um nó (um osso do esqueleto) e uma propriedade (<code>translation</code>, <code>rotation</code> ou <code>scale</code>) e usa um sampler. O sampler tem um accessor de entrada, com os instantes dos keyframes (0; 0,75; 1,5; 2,25; 3,0 s), um accessor de saída, com os valores em cada keyframe, e um modo de interpolação (<code>LINEAR</code>, <code>STEP</code> ou <code>CUBICSPLINE</code>). O processo para obter a posição do personagem em 1,0 s é o seguinte.</p>
+
+<p>Primeiro, para cada canal, procura-se no accessor de entrada o par de keyframes que cerca o instante 1,0 s: o de 0,75 s (quadro 15) e o de 1,5 s (quadro 30). Em seguida, calcula-se o fator de interpolação, <var>t</var> = (1,0 − 0,75)/(1,5 − 0,75) = 1/3. Depois, interpola-se o valor de saída conforme o modo do sampler. Com <code>LINEAR</code>, translações e escalas usam LERP, e rotações, que no glTF são quatérnios, usam SLERP: <var>q</var> = SLERP(<var>q</var><sub>15</sub>, <var>q</var><sub>30</sub>, ⅓). Com <code>STEP</code>, mantém-se o valor do keyframe de 0,75 s. Com essas transformações locais, monta-se a matriz de cada nó e compõe-se a hierarquia, com a matriz global de cada osso igual à do pai vezes a local. Por fim, a skin do glTF fornece as matrizes de bind inversas, e a matriz de cada junta é a matriz global do osso multiplicada pela sua inversa de bind. No vertex shader, cada vértice é deformado pela soma ponderada das matrizes das até quatro juntas indicadas em <code>JOINTS_0</code>, com os pesos de <code>WEIGHTS_0</code>. O resultado é a pose do avatar em 1 segundo, a um terço do caminho entre os keyframes 15 e 30.</p>
+
+<p class="small"><a href="animacao.html#skinning">Teoria: skinning →</a> · <a href="gltf.html#esquema">Teoria: o esquema do glTF →</a></p>
+
+<h2 id="anotacoes">O que dizia a anotação de sala</h2>
+
+<p>As respostas copiadas em sala acertam o caminho, e alguns pontos foram ajustados acima. Na questão 2, a anotação atribui a forma quadrada ao fato de o shadow map ser uma textura, e texturas serem quadradas. Está certo, mas vale completar com o frustum da luz: é ele que define onde há informação de profundidade, e seus planos laterais é que produzem as retas no chão. A solução anotada, uma textura preta com um círculo branco gaussiano aplicada como máscara onde o shadow map diz "iluminado", feita na CPU ou na GPU, é exatamente a da textura projetiva.</p>
+
+<p>Na questão 3, a anotação diz que, a 15 quadros por segundo, há descarte de quadros "até chegar à posição 20" e que se deve "pular o 19 e renderizar o 20". A conclusão (quadro 20 em 1 s) está certa, mas o descarte não é de um único quadro: a cada quadro renderizado avançam-se cerca de 1,33 quadro de animação, e cerca de um em cada quatro quadros de animação nunca é exibido. Além disso, o quadro 20 não está guardado no arquivo. Ele é calculado interpolando os keyframes 15 e 30 com <var>t</var> = 1/3, e esse é o passo que a questão quer ver.</p>
+
+<p>Na segunda questão 3, a anotação propõe "calcular o tempo entre o quadro anterior e o atual, e atualizar só se for maior que 1/60", e, se o delta for grande, avançar ⌈delta × fps⌉ quadros. Esse é o passo fixo com acumulador, descrito acima como alternativa. Dois ajustes: o passo deve ser o da animação (1/20 s), e não o da tela (1/60); e o número de quadros a avançar é a parte inteira para baixo (⌊acumulado × taxa⌋), guardando o resto no acumulador, porque arredondar para cima faria a animação acabar antes dos 3 s.</p>
+
+<nav class="chapter-nav"><a href="provas.html">← Provas</a><a href="cartoes.html">Revisar com cartões →</a></nav>
+</article>
+</main>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Revisão CG">
+<title>Cartões · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html">Teoria</a>
+	<a class="navlink" href="cartoes.html" aria-current="page">Cartões</a>
+	<a class="navlink" href="provas.html">Provas</a>
+</nav></header>
+<main>
+	<div id="login"></div>
+
+	<section id="study" class="study" hidden>
+		<div class="filters" id="filters" role="group" aria-label="Assunto"></div>
+		<div class="counts" aria-label="Cartões restantes">
+			<span class="c-new" title="Novos"><span id="n-new">0</span><small>novos</small></span>
+			<span class="c-learn" title="Aprendendo"><span id="n-learn">0</span><small>aprendendo</small></span>
+			<span class="c-review" title="Revisão"><span id="n-review">0</span><small>revisão</small></span>
+		</div>
+
+		<div id="card-area">
+			<div class="card" id="card" tabindex="0" aria-live="polite">
+				<div class="tag" id="tag"></div>
+				<div class="front" id="front"></div>
+				<div id="back-wrap" hidden><hr><div class="back" id="back"></div></div>
+				<div class="hint" id="hint">Pense na resposta e toque para ver.</div>
+			</div>
+			<div class="answers show-only" id="answers">
+				<button class="show" id="show" type="button">Mostrar resposta</button>
+			</div>
+		</div>
+
+		<div id="done" class="done" hidden></div>
+		<p class="sync" id="sync"></p>
+
+		<details class="howto">
+			<summary>Como funcionam os botões e os intervalos</summary>
+			<p>O agendamento segue o algoritmo do Anki (SM-2). Um cartão novo passa por duas etapas curtas: <b>Bom</b> o traz de volta em 10 minutos e, na etapa seguinte, o "forma" com intervalo de 1 dia; <b>Fácil</b> pula direto para 4 dias.</p>
+			<p>Depois disso, cada <b>Bom</b> multiplica o intervalo pela facilidade do cartão (começa em 250%); <b>Fácil</b> multiplica também por 1,3 e aumenta a facilidade; <b>Difícil</b> multiplica por 1,2 e reduz a facilidade. <b>Errei</b> devolve o cartão para a sessão (volta em 1 minuto, ou 10 minutos se já era de revisão), reduz a facilidade e reinicia o intervalo em 1 dia.</p>
+			<p>O número embaixo de cada botão é quando o cartão volta se você escolher aquela resposta. O dia de estudo vira às 4h da manhã.</p>
+			<p><label for="new-per-day" style="display:inline;font-weight:600">Cartões novos por dia:</label>
+			<select id="new-per-day" style="width:auto;margin-left:6px;padding:6px 8px">
+				<option value="10">10</option><option value="20">20</option><option value="30">30</option><option value="50">50</option><option value="1000">todos</option>
+			</select></p>
+		</details>
+	</section>
+</main>
+<script type="module" src="js/study.js"></script>
+</body>
+</html>

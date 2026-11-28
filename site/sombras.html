@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<title>Sombras em tempo real · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html" aria-current="page">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html">Provas</a>
+</nav></header>
+<main>
+<article class="book">
+<p class="small muted" style="font-family:var(--sans);margin-bottom:4px">Capítulo 1</p>
+<h1>Sombras em tempo real</h1>
+
+<nav class="toc panel"><strong>Neste capítulo</strong><ol>
+	<li><a href="#intro">Sombras duras, suaves, umbra e penumbra</a></li>
+	<li><a href="#volumes">Shadow volumes</a></li>
+	<li><a href="#map">Shadow mapping</a></li>
+	<li><a href="#codigo">O shadow map do exemplo da aula</a></li>
+	<li><a href="#luzes">Tipos de luz</a></li>
+	<li><a href="#acne">Aliasing projetivo, acne e bias</a></li>
+	<li><a href="#resolucao">Resolução e aliasing perspectivo</a></li>
+	<li><a href="#suave">Suavização: filtragem linear, PCF e VSM</a></li>
+	<li><a href="#industria">O que a indústria usa</a></li>
+	<li><a href="#lanterna">Questão de prova: a lanterna</a></li>
+</ol></nav>
+
+<h2 id="intro">Sombras duras, suaves, umbra e penumbra</h2>
+
+<p>Uma sombra é a região de uma superfície que não recebe luz direta de uma fonte porque algum objeto, o <em>oclusor</em>, está no caminho. Além de dar realismo, a sombra é uma das pistas mais fortes que o olho usa para entender a posição relativa dos objetos: sem ela, um cubo apoiado no chão e um cubo flutuando alguns centímetros acima dele produzem quase a mesma imagem. Por isso, mesmo motores que simplificam muito a iluminação raramente abrem mão das sombras.</p>
+
+<p>A forma mais direta de decidir se um ponto está na sombra vem do traçado de raios. Lança-se um raio do olho através de cada pixel; quando ele atinge uma superfície, lança-se um segundo raio, o <em>raio de sombra</em>, desse ponto em direção à luz. Se o raio de sombra for obstruído antes de chegar à fonte, o ponto está sombreado; caso contrário, está iluminado. Como a resposta é binária, o resultado são <em>sombras duras</em>, de borda nítida, que correspondem a uma fonte de luz pontual, sem tamanho.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/sh-raytrace.webp" alt="Raio de visão saindo da câmera, atingindo uma esfera e um raio de sombra indo do ponto atingido até a luz" loading="lazy" width="900" height="610">
+	<img src="img/sh-umbra.webp" alt="Luz de área iluminando um cubo, com a umbra escura e a penumbra em degradê nas bordas da sombra" loading="lazy" width="900" height="460">
+</div><figcaption>À esquerda, o raio de sombra do traçado de raios clássico. À direita, uma luz com área: no centro da sombra nenhum ponto da fonte é visível (umbra); nas bordas, parte dela é visível (penumbra).</figcaption></figure>
+
+<p>Luzes reais têm tamanho. Quando a fonte é tratada como um objeto físico, o raio de sombra passa a ser, na prática, um cone que parte do ponto e abraça toda a fonte. Surgem então duas regiões: a <em>umbra</em>, onde a fonte inteira está oculta e a sombra é completa, e a <em>penumbra</em>, onde apenas parte da fonte está oculta e a sombra é parcial. São essas <em>sombras suaves</em>, com transição gradual entre o claro e o escuro, que o olho reconhece como naturais. Calculá-las exatamente é caro, e grande parte das técnicas de tempo real que veremos são aproximações dessa penumbra.</p>
+
+<p>Em tempo real, duas famílias de técnicas dominaram a história. Nos <em>shadow volumes</em>, as sombras são representadas como volumes poligonais no espaço; eles produzem sombras duras exatas, mas são lentos e pesam muito na rasterização. No <em>shadow mapping</em>, a sombra é decidida por uma comparação de profundidades guardadas numa textura; a técnica é rápida e admite sombras suaves, ao custo de mais memória e de problemas de <em>aliasing</em>. A seguir estudamos as duas, com ênfase na segunda, que é a usada hoje praticamente em todos os jogos e a que foi implementada em aula.</p>
+
+<h2 id="volumes">Shadow volumes</h2>
+
+<p>Os shadow volumes foram propostos por Frank Crow em 1977 e se popularizaram com Doom 3, em 2004–2005, cujas sombras duras e precisas viraram marca do jogo. A ideia geométrica é simples: para cada triângulo (na prática, para as arestas da silhueta do objeto vista da luz), projetam-se suas arestas até o infinito na direção oposta à luz. O sólido resultante, uma pirâmide truncada que começa no oclusor e se estende para longe da fonte, é o <em>volume de sombra</em>. Qualquer ponto da cena que esteja dentro desse volume está na sombra.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/sh-volume3d.webp" alt="Pirâmide de volume de sombra partindo da luz, passando pelo modelo e cobrindo a parte sombreada da cena" loading="lazy">
+	<img src="img/sh-volume2d.webp" alt="Vista 2D de um volume de sombra com o olho, a luz e o modelo" loading="lazy">
+</div><figcaption>O volume de sombra em 3D e em corte 2D: as arestas do modelo, estendidas a partir da luz, delimitam a região sombreada.</figcaption></figure>
+
+<p>Descobrir se o ponto visível em cada pixel está dentro de algum volume é feito com o <em>stencil buffer</em>, um buffer de inteiros por pixel que funciona como uma máscara. Primeiro, renderiza-se a cena apenas no depth buffer (a passada de profundidade, ou <em>depth pre-pass</em>). Em seguida, desenham-se todos os volumes de sombra sem escrever cor nem profundidade. Para cada fragmento de volume que <em>passa</em> no teste de profundidade, isto é, que está à frente da superfície visível, o stencil é incrementado se a face do volume está voltada para a câmera (<em>front-facing</em>) e decrementado se está de costas (<em>back-facing</em>). Ao final, um pixel com stencil igual a zero entrou e saiu de todos os volumes que cruzou antes de chegar à superfície, e portanto não está na sombra; um valor maior que zero indica que a superfície está dentro de pelo menos um volume. A cena é então renderizada de novo, agora com cor, usando o stencil como máscara: onde ele é maior que zero, descarta-se a contribuição difusa e especular daquela luz; onde é zero, calcula-se a iluminação normalmente.</p>
+
+<figure class="fig"><img src="img/sh-stencil.webp" alt="Diagrama de contagem do stencil: raios do olho cruzam faces frontais e traseiras de volumes de sombra" loading="lazy"><figcaption>Contagem no stencil: cada face frontal cruzada soma 1, cada face traseira subtrai 1. Sobra um valor positivo quando a superfície está dentro de um volume.</figcaption></figure>
+
+<p>Esse método, conhecido como <em>z-pass</em>, falha quando a câmera está dentro de um volume de sombra: o raio já começa "dentro" e a contagem fica deslocada de uma unidade. A solução é o <em>z-fail</em>, também chamado de <em>Carmack's Reverse</em>: em vez de contar os fragmentos que passam no teste de profundidade, contam-se os que falham, incrementando nas faces traseiras e decrementando nas frontais. Contar o que está atrás da superfície, e não à frente, torna o resultado independente da posição da câmera, desde que os volumes sejam fechados com tampas (<em>caps</em>) na frente e no fundo. Outras melhorias citadas nos slides são gerar os volumes na GPU com o <em>geometry shader</em>, emitindo os triângulos da tampa frontal, das laterais e da tampa traseira; construir volumes a partir de malhas simplificadas; e usar <em>occlusion culling</em> para não criar volumes de objetos que não influenciam a imagem. Mesmo assim, o custo de rasterizar volumes enormes, que cobrem boa parte da tela várias vezes, é o motivo pelo qual a técnica perdeu espaço.</p>
+
+<h2 id="map">Shadow mapping</h2>
+
+<p>O shadow mapping foi inventado por Lance Williams em 1978 e é, de longe, a técnica dominante nos jogos atuais. Seu ponto de partida é uma observação: um ponto está iluminado exatamente quando é visível a partir da luz. Ora, decidir visibilidade é o que o z-buffer já faz para a câmera. Basta, então, colocar uma câmera na posição da luz, guardar o que ela "enxerga" e depois consultar essa informação.</p>
+
+<p>O algoritmo tem duas passadas. Na <strong>primeira passada</strong>, a cena é renderizada do ponto de vista da luz, tratada como uma câmera, com sua própria matriz de visão (um <code>lookAt</code> a partir da posição da luz) e sua própria projeção. Não interessa a cor: o que se guarda, para cada texel, é a profundidade da superfície mais próxima da luz naquela direção. Essa imagem de profundidades, renderizada numa textura, é o <em>shadow map</em> (mapa de sombra). Na <strong>segunda passada</strong>, a cena é renderizada normalmente do ponto de vista da câmera. No vertex shader, cada vértice é transformado também para o espaço da luz, multiplicando-o pela mesma matriz de visão e projeção usada na primeira passada; essa posição é passada ao fragment shader, interpolada. No fragment shader, compara-se a profundidade do fragmento em relação à luz com a profundidade guardada no shadow map na posição correspondente. Se a profundidade do fragmento for maior, existe algo mais próximo da luz naquela direção, e o fragmento está na sombra; se for igual (a menos de uma tolerância), o próprio fragmento é a superfície mais próxima da luz, e ele está iluminado.</p>
+
+<figure class="fig wide"><div class="scroll">
+<svg viewBox="0 0 640 330" role="img" aria-label="Diagrama do shadow mapping: a luz enxerga o oclusor primeiro; o ponto B no chão tem profundidade maior que a guardada no mapa e está na sombra; o ponto A tem profundidade igual e está iluminado" font-family="system-ui, sans-serif" font-size="13">
+	<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+	<g style="color:var(--text)" fill="none" stroke="currentColor">
+		<line x1="20" y1="290" x2="620" y2="290" stroke-width="2"/>
+		<rect x="250" y="170" width="90" height="40" fill="var(--surface-2)"/>
+		<line x1="110" y1="40" x2="560" y2="290" stroke-dasharray="5 4" opacity=".5"/>
+		<line x1="110" y1="40" x2="20" y2="290" stroke-dasharray="5 4" opacity=".5"/>
+		<line x1="110" y1="40" x2="250" y2="170" stroke="var(--again)" stroke-width="2"/>
+		<line x1="250" y1="170" x2="390" y2="290" stroke="var(--again)" stroke-width="2" stroke-dasharray="6 4"/>
+		<line x1="110" y1="40" x2="180" y2="290" stroke="var(--good)" stroke-width="2"/>
+		<line x1="590" y1="90" x2="398" y2="286" marker-end="url(#ar)" opacity=".8"/>
+		<line x1="590" y1="90" x2="186" y2="286" marker-end="url(#ar)" opacity=".8"/>
+	</g>
+	<circle cx="110" cy="40" r="13" fill="#f5c542" stroke="#8a6d00"/>
+	<text x="130" y="30" fill="var(--text)">luz (câmera da 1ª passada)</text>
+	<rect x="575" y="78" width="30" height="22" rx="4" fill="var(--accent)"/>
+	<text x="545" y="70" fill="var(--text)">olho</text>
+	<circle cx="180" cy="290" r="6" fill="var(--good)"/>
+	<text x="140" y="314" fill="var(--good)">A: d(A) = mapa → luz</text>
+	<circle cx="390" cy="290" r="6" fill="var(--again)"/>
+	<text x="356" y="314" fill="var(--again)">B: d(B) &gt; mapa → sombra</text>
+	<circle cx="250" cy="170" r="5" fill="var(--again)"/>
+	<text x="268" y="195" fill="var(--text)">oclusor</text>
+	<text x="140" y="140" fill="var(--again)">profundidade guardada</text>
+	<text x="140" y="156" fill="var(--again)">no mapa = d(oclusor)</text>
+</svg>
+</div><figcaption>As duas passadas. Para o ponto B, visto pela câmera, a direção até a luz passa primeiro pelo oclusor; o shadow map guarda essa profundidade menor, e a comparação diz "sombra". Para A, nada se interpõe, e as profundidades coincidem.</figcaption></figure>
+
+<p>Os slides ilustram cada etapa com uma mesma cena. Primeiro, a cena vista da câmera com e sem sombras; depois, a cena vista da luz e o seu buffer de profundidade, que é o shadow map propriamente dito (claro é longe, escuro é perto). Projetando o mapa de profundidade sobre a vista da câmera, vê-se que cada ponto visível recebe uma profundidade "segundo a luz". Por fim, a comparação: onde a distância do ponto até a luz e a profundidade do mapa são aproximadamente iguais (pintado de verde na visualização), o ponto está iluminado; onde não são, está na sombra. Repare que, na imagem final, realces especulares nunca aparecem dentro das sombras e que superfícies curvas projetam sombras umas sobre as outras, inclusive sobre si mesmas.</p>
+
+<figure class="fig"><div class="trio">
+	<img src="img/sh-vis-cena.webp" alt="Cena com esferas e sombras" loading="lazy">
+	<img src="img/sh-vis-luz.webp" alt="Cena vista do ponto de vista da luz" loading="lazy">
+	<img src="img/sh-vis-prof.webp" alt="Buffer de profundidade visto da luz, em tons de cinza" loading="lazy">
+	<img src="img/sh-vis-proj.webp" alt="Mapa de profundidade projetado sobre a vista da câmera" loading="lazy">
+	<img src="img/sh-vis-verde.webp" alt="Comparação: regiões verdes onde as profundidades coincidem" loading="lazy">
+	<img src="img/sh-vis-semsombra.webp" alt="Mesma cena sem sombras" loading="lazy">
+</div><figcaption>Da esquerda para a direita, de cima para baixo: cena final; cena vista da luz; profundidade vista da luz (o shadow map); mapa projetado na vista da câmera; comparação (verde = iluminado); a mesma cena sem sombras.</figcaption></figure>
+
+<p>Vale detalhar a matemática da consulta, porque é ela que explica vários dos problemas. Seja <var>M</var> a matriz de modelo, e <var>P<sub>L</sub>V<sub>L</sub></var> a matriz de projeção e visão da luz. A posição do fragmento no espaço de recorte da luz é <var>p</var> = <var>P<sub>L</sub>V<sub>L</sub>M</var>·<var>v</var>. Após a divisão perspectiva, <var>p</var>.xyz/<var>p</var>.w fica no intervalo [−1, 1] (coordenadas normalizadas do dispositivo, NDC) para tudo o que está dentro do frustum da luz. Como coordenadas de textura e profundidades guardadas vão de 0 a 1, é preciso ainda uma mudança de escala, conhecida como <em>bias matrix</em>:</p>
+
+<div class="eq"><var>s</var> = 0,5 · (<var>p</var>.xyz / <var>p</var>.w) + 0,5</div>
+
+<p>As componentes <var>s</var>.x e <var>s</var>.y são a coordenada de textura onde consultar o shadow map, e <var>s</var>.z é a profundidade do fragmento segundo a luz, na mesma escala do valor guardado. O teste é, então, <code>s.z ≤ texture(shadowMap, s.xy).r</code> (iluminado) ou o contrário (sombra).</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/sh-frustum.webp" alt="Frustum da luz envolvendo um objeto" loading="lazy">
+	<img src="img/sh-depthmap.webp" alt="Shadow map em tons de cinza, com as silhuetas dos objetos" loading="lazy">
+</div><figcaption>O frustum da luz e o shadow map resultante.</figcaption></figure>
+
+<h2 id="codigo">O shadow map do exemplo da aula</h2>
+
+<p>O arquivo <code>cubeshadow.html</code>, feito em WebGL 2 em sala, segue exatamente esse roteiro, e é bom conhecê-lo porque as questões costumam partir dele. O shadow map é uma textura RGBA de 1024×1024 (<code>UNSIGNED_BYTE</code>), com <code>CLAMP_TO_EDGE</code> nas duas direções e filtragem <code>LINEAR</code>, sem mipmap. Ela é ligada como anexo de cor (<code>COLOR_ATTACHMENT0</code>) de um <em>framebuffer object</em>, e um <em>renderbuffer</em> de profundidade de 16 bits é ligado como anexo de profundidade, para que o teste de profundidade funcione durante a renderização fora da tela. A matriz da luz é <code>lookAt</code> a partir de (0, 3, 6) olhando para (0, −1, 0), combinada com uma projeção perspectiva de 45° com near 1 e far 18.</p>
+
+<p>Na primeira passada, com o framebuffer ligado, um programa mínimo transforma os vértices pela matriz da luz e o fragment shader escreve <code>gl_FragCoord.z</code>, a profundidade do fragmento já em [0, 1], nos canais de cor:</p>
+
+<pre><code>// fragment shader da 1ª passada (vista da luz)
+fragColor = vec4(gl_FragCoord.z, gl_FragCoord.z, gl_FragCoord.z, 1.0);</code></pre>
+
+<p>Na segunda passada, com o framebuffer padrão, o vertex shader calcula, além de <code>gl_Position</code>, a posição no espaço da luz, <code>lposition = lvpMatrix * mMatrix * position</code>. O fragment shader faz a divisão perspectiva e a mudança de escala, consulta o mapa e compara com uma pequena tolerância:</p>
+
+<pre><code>vec3 shadowCoord = 0.5 * lposition.xyz / lposition.w + 0.5;
+float depth = texture(shadowMap, shadowCoord.xy + offset).r;
+if (shadowCoord.z - 0.005 &lt;= depth) visibility += 0.25;</code></pre>
+
+<p>Fragmentos totalmente na sombra recebem apenas a luz ambiente; os demais recebem ambiente, difusa e especular multiplicadas por <code>visibility</code>, que vai de 0 a 1. Dois detalhes merecem atenção. O primeiro é o 0,005 subtraído, que é o <em>bias</em> de profundidade, discutido adiante. O segundo é que a profundidade é guardada num canal de 8 bits, o que dá apenas 256 níveis distintos entre near e far; a tolerância de 0,005 é maior que um degrau (1/256 ≈ 0,0039), e isso não é coincidência, já que com uma tolerância menor a quantização do próprio mapa produziria acne em todas as superfícies. O laço de quatro amostras com deslocamentos (<code>offset</code>) rotacionados por um ângulo pseudoaleatório é o PCF, a versão "soft shadow" do exemplo, explicada na seção de suavização.</p>
+
+<h2 id="luzes">Tipos de luz</h2>
+
+<p>A projeção usada na primeira passada depende do tipo de luz. Uma <em>luz direcional</em>, como o sol, tem raios paralelos, e por isso usa projeção ortográfica: o frustum da luz é uma caixa. Um <em>spot</em> (holofote) parte de um ponto e ilumina um cone, e por isso usa projeção perspectiva, como uma câmera comum. Uma <em>luz pontual</em> irradia em todas as direções, e nenhuma projeção única cobre a esfera inteira; é preciso um shadow map omnidirecional, feito com seis frustums de 90°, um para cada face de um <em>cube map</em>, que podem ser preenchidos numa única passada com o geometry shader. Como cada luz que projeta sombra exige renderizar a cena mais uma vez (ou seis, no caso pontual), o shadow mapping é caro, e um jogo típico costuma fazer apenas uma fonte, geralmente o sol, projetar sombras.</p>
+
+<h2 id="acne">Aliasing projetivo, acne e bias</h2>
+
+<p>O shadow mapping tem três problemas básicos: o <em>aliasing projetivo</em>, o <em>aliasing perspectivo</em> e os limites de resolução da textura. O primeiro aparece quando a superfície é quase paralela à direção da luz. O melhor caso é uma luz vertical sobre um chão plano; o pior, a mesma luz sobre paredes verticais. Mesmo no melhor caso, porém, a precisão finita do depth buffer, a resolução do mapa e as comparações em ponto flutuante fazem com que a profundidade de uma superfície, recalculada na segunda passada, às vezes saia ligeiramente maior que a própria profundidade guardada no mapa. A superfície passa a sombrear a si mesma em faixas ou manchas, um padrão chamado de <em>shadow acne</em> ou, nos slides, de <em>z-fighting</em>.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/sh-acne1.webp" alt="Cena com dois cubos e chão com sombras corretas" loading="lazy">
+	<img src="img/sh-acne2.webp" alt="Mesma cena com faixas de acne listrando o chão e os cubos" loading="lazy">
+</div><figcaption>À direita, shadow acne: a superfície se autossombreia em listras porque a profundidade recalculada oscila em torno da guardada no mapa.</figcaption></figure>
+
+<p>A explicação geométrica está na figura abaixo. Cada texel do shadow map guarda uma única profundidade, amostrada no centro do texel, mas cobre uma área da superfície. Quando a superfície é inclinada em relação à luz, os pontos dentro dessa área estão, metade deles, um pouco mais longe da luz que a amostra, e a comparação os declara na sombra. Numa esfera, o efeito é grave justamente nas laterais, onde a superfície fica rasante em relação à luz.</p>
+
+<figure class="fig"><img src="img/sh-acne-circ.webp" alt="Diagrama: texels do shadow map projetados sobre uma esfera, com degraus que entram e saem da superfície" loading="lazy"><figcaption>Cada texel do mapa vira um "degrau" na superfície; os pontos abaixo do degrau são declarados na sombra.</figcaption></figure>
+
+<p>A correção mais simples é o <em>depth bias</em>: durante a passada da luz (ou na comparação, como no exemplo da aula), empurra-se a profundidade um pouco para dentro, para que a superfície vença a comparação consigo mesma. Um bias constante resolve o melhor caso, mas não o pior. E há um compromisso: bias de menos não remove o acne; bias demais faz a sombra se descolar do objeto, deixando luz vazar sob ele (<em>light leaking</em>, também chamado de <em>peter panning</em>, porque o objeto parece flutuar). O ideal é que o bias dependa da inclinação do triângulo em relação à luz: pequeno quando a superfície encara a luz, grande quando é rasante.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/sh-bias.webp" alt="Depth bias deslocando as amostras do mapa para dentro da superfície" loading="lazy">
+	<img src="img/sh-bias-incl.webp" alt="Bias dependente da inclinação do triângulo" loading="lazy">
+</div><figcaption>Bias constante (esquerda) e bias proporcional à inclinação (direita).</figcaption></figure>
+
+<figure class="fig"><img src="img/sh-bias-extremos.webp" alt="Comparação entre bias pequeno demais (acne) e bias grande demais (sombra descolada, luz vazando)" loading="lazy"><figcaption>Bias de menos: acne. Bias demais: a sombra se descola e a luz vaza.</figcaption></figure>
+
+<p>Para calcular essa inclinação, usam-se as derivadas em espaço de tela, que o hardware calcula de graça comparando pixels vizinhos. O <code>glPolygonOffset</code> do OpenGL já faz isso automaticamente: recebe um parâmetro constante e um fator multiplicado pela inclinação. Ainda assim, os dois parâmetros precisam ser ajustados para cada cena. Uma alternativa mais precisa, e mais cara, é usar no shader as funções <code>dFdx</code> e <code>dFdy</code> para converter as diferenças entre pixels vizinhos em inclinações no espaço da luz.</p>
+
+<p>Outras medidas melhoram a precisão de forma geral: usar um depth buffer com mais bits (<code>DEPTH_COMPONENT16</code>, <code>DEPTH_COMPONENT24</code> ou <code>DEPTH_COMPONENT32F</code>); ajustar o near e o far do frustum da luz para envolver a cena de perto, sem desperdiçar o intervalo de profundidades com espaço vazio; aumentar a resolução do mapa quando possível; e linearizar a profundidade, porque a profundidade perspectiva concentra a precisão perto do near, e a câmera pode estar olhando justamente para uma parte da cena longe da luz, que merece o mesmo detalhe.</p>
+
+<h2 id="resolucao">Resolução e aliasing perspectivo</h2>
+
+<p>A qualidade da sombra depende diretamente da resolução da textura. Mapas pequenos produzem sombras serrilhadas, em blocos, porque cada texel cobre uma área grande do chão; mapas grandes ficam melhores, mas ocupam muita memória. E se a cena for muito extensa, como um mundo aberto, uma única textura não consegue cobrir tudo com detalhe suficiente.</p>
+
+<figure class="fig"><div class="trio">
+	<img src="img/sh-res2048.webp" alt="Sombra de árvore com mapa 2048x2048, nítida" loading="lazy">
+	<img src="img/sh-res1024.webp" alt="Sombra de árvore com mapa 1024x1024" loading="lazy">
+	<img src="img/sh-res512.webp" alt="Sombra de árvore com mapa 512x512, em blocos" loading="lazy">
+</div><figcaption>A mesma sombra com shadow maps de 2048², 1024² e 512².</figcaption></figure>
+
+<p>O <em>aliasing perspectivo</em> é a outra face do problema. O tamanho de um pixel da tela, projetado na cena, cresce com a distância à câmera (é a projeção perspectiva da câmera), enquanto o tamanho de um texel do shadow map, projetado na cena, é ditado pela luz. Perto da câmera, um único texel do mapa pode se espalhar por dezenas de pixels, e a sombra fica em blocos; longe, vários texels caem no mesmo pixel e são desperdiçados. O que se quer é mais detalhe perto do olho e menos longe dele, com resolução constante e independente do tamanho da cena: o mapa deve se centrar no que a câmera vê e não cobrir áreas fora da vista.</p>
+
+<figure class="fig"><img src="img/sh-persp.webp" alt="Diagrama de aliasing perspectivo: texels do mapa da luz grandes perto da câmera" loading="lazy"><figcaption>Aliasing perspectivo: o frustum da câmera (com a perspectiva) e a grade uniforme do mapa da luz não casam.</figcaption></figure>
+
+<p>Há duas famílias de soluções. As de <em>deformação</em> (<em>warping</em>) mudam a projeção usada para gerar o mapa. O <em>Perspective Shadow Map</em> (PSM) aplica a transformação perspectiva da câmera à cena antes de renderizá-la no mapa, simplesmente trocando a matriz de visão e projeção usada; isso deforma o mapa de modo a concentrar texels perto do olho, com a mesma resolução de antes. O PSM, porém, tem limitações: lida mal com oclusores atrás do observador e pode converter uma luz direcional em pontual, incorretamente. O <em>Light Space Perspective Shadow Map</em> (LiSPSM) aplica a transformação perspectiva no espaço da luz, e não no da câmera, o que trata os oclusores atrás do observador, preserva o tipo da luz e distribui o erro de forma mais estável. O <em>Logarithmic PSM</em> (LogPSM) combina a perspectiva com uma transformação logarítmica e atinge erro constante ótimo, mas exige rasterização logarítmica, que as GPUs atuais não suportam.</p>
+
+<p>A segunda família é a de <em>particionamento do frustum</em>, cuja representante principal é o <em>Cascaded Shadow Map</em> (CSM, também chamado de <em>z-partitioning</em> ou <em>parallel-split shadow maps</em>). O frustum da câmera é cortado ao longo da profundidade em vários sub-frustums, e cada um ganha seu próprio shadow map, todos do mesmo tamanho. Como os sub-frustums perto do olho são pequenos e os de longe são grandes, a densidade de texels fica naturalmente maior perto da câmera. O fragment shader escolhe o mapa apropriado conforme a profundidade do fragmento, e nada impede usar deformação dentro de cada cascata.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/sh-csm.webp" alt="Cena com cascatas coloridas por distância" loading="lazy">
+	<img src="img/sh-csm-split.webp" alt="Frustum da câmera dividido em partes ao longo da profundidade" loading="lazy">
+</div><figcaption>Cascaded shadow maps: cada cor é uma cascata com seu próprio mapa.</figcaption></figure>
+
+<p>A escolha das partições pode ser estática, ajustada para vistas específicas: uma visão aérea precisa de poucas cascatas, enquanto uma visão de quem caminha num cenário extenso precisa de várias. Os esquemas de divisão mais comuns são definidos pelo artista, uniformes, logarítmicos, ou um meio-termo entre os dois últimos. Ajustar isso à mão é trabalhoso, e por isso existem abordagens dinâmicas como o <em>Sample Distribution Shadow Maps</em> (SDSM), que usa a geometria visível e testes de oclusão para criar frustums bem justos e aproximar divisões logarítmicas; a versão mais elaborada analisa, num compute shader, a distribuição das profundidades das amostras vistas pela câmera.</p>
+
+<h2 id="suave">Suavização: filtragem linear, PCF e VSM</h2>
+
+<p>O shadow map básico produz sombras duras, com o serrilhado dos texels nas bordas. Há três formas clássicas de suavizar o resultado. A mais simples é ligar a <em>filtragem linear</em> na textura do mapa: em vez da profundidade do texel mais próximo, a consulta retorna uma interpolação das profundidades de uma vizinhança 2×2. É trivial, mas não é exatamente correta, porque interpolar profundidades e depois comparar não é o mesmo que comparar e depois interpolar; uma borda entre um oclusor e o chão gera uma profundidade "média" que não pertence a nenhum dos dois.</p>
+
+<figure class="fig"><img src="img/sh-linear.webp" alt="Sombra com filtragem NEAREST e com filtragem LINEAR, em 512x512" loading="lazy"><figcaption>Mapa de 512² com <code>GL_NEAREST</code> e com <code>GL_LINEAR</code>.</figcaption></figure>
+
+<p>O <em>Percentage Closer Filtering</em> (PCF) faz a ordem certa: simula a penumbra olhando para os texels vizinhos, comparando a profundidade do fragmento com cada um deles e só então combinando os resultados. Com as quatro amostras mais próximas (que o GLSL obtém numa única chamada com <code>textureGather</code>, à qual se pode passar a profundidade da superfície para a comparação), interpola-se bilinearmente o resultado das quatro comparações, cada uma valendo 0 ou 1. O valor final, entre 0 e 1, é a fração das amostras "mais próximas que a superfície", daí o nome. Para uma penumbra maior, usam-se 16 texels com quatro chamadas de <code>textureGather</code>. A diferença em relação à filtragem linear é exatamente esta: a filtragem linear interpola profundidades; o PCF interpola resultados de comparações.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/sh-pcf-grid.webp" alt="Grade 4x4 de resultados de comparação 0 e 1, com a região de amostragem destacada" loading="lazy">
+	<img src="img/sh-pcf16.webp" alt="Sombra com PCF de 16 amostras" loading="lazy">
+</div><figcaption>No PCF, cada vizinho gera um 0 ou 1; a média vira a intensidade da sombra (direita: 16 amostras em grade).</figcaption></figure>
+
+<p>Amostrar sempre na mesma grade deixa um padrão regular visível. A melhoria é amostrar vizinhos aleatórios, distribuídos num disco não uniforme (um <em>disco de Poisson</em>), e girar esse disco em cada pixel com rotações aleatórias guardadas numa textura. O resultado troca o padrão regular por ruído fino, que o olho tolera muito melhor. É exatamente o que o exemplo da aula faz: quatro deslocamentos fixos (<code>pcf[4]</code>) multiplicados por uma matriz de rotação cujo ângulo é um hash pseudoaleatório de <code>gl_FragCoord.xy</code>, escalados por quatro texels; cada amostra aprovada soma 0,25 à visibilidade.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/sh-poisson.webp" alt="Disco de Poisson com pontos de amostragem" loading="lazy">
+	<img src="img/sh-pcf-rand.webp" alt="Sombra com PCF de 12 amostras em disco rotacionado aleatoriamente" loading="lazy">
+</div><figcaption>Disco de amostragem e o PCF com deslocamentos rotacionados aleatoriamente por pixel.</figcaption></figure>
+
+<p>O <em>Variance Shadow Map</em> (VSM) ataca o custo do PCF, que cresce com o tamanho da penumbra. Ele guarda, em vez de uma profundidade, dois momentos: a profundidade <var>M</var><sub>1</sub> e o quadrado da profundidade <var>M</var><sub>2</sub>. Esses mapas podem ser filtrados à vontade, com mipmap, desfoque gaussiano ou <em>summed area tables</em>, porque, ao contrário do resultado de uma comparação, médias de momentos continuam significativas. Na consulta, a variância local é σ² = <var>M</var><sub>2</sub> − <var>M</var><sub>1</sub>², e a intensidade de sombra vem de uma função de probabilidade, a desigualdade de Chebyshev, que dá um limite superior para a fração de amostras iluminadas para um fragmento de profundidade <var>t</var> &gt; <var>M</var><sub>1</sub>:</p>
+
+<div class="eq"><var>p</var><sub>max</sub>(<var>t</var>) = σ² / (σ² + (<var>t</var> − <var>M</var><sub>1</sub>)²)</div>
+
+<p>A vantagem é capturar penumbras grandes a um custo muito menor que o PCF, além de desfocar muito bem mapas de baixa resolução; os slides citam um filtro de 21×21 sobre seis mapas de 512² rodando a 141 quadros por segundo. O problema principal é o <em>light bleeding</em>, luz que aparece onde deveria haver sombra. Ele acontece quando dois oclusores distantes entre si sombreiam a mesma região: nas bordas, a função de probabilidade usa a profundidade de um deles para estimar a sombra, e como o mapa só guarda um momento por texel, não há como saber da existência do segundo oclusor, mais próximo. Seria preciso conhecer a distribuição completa das profundidades. As soluções incluem um limiar de variância, que impede regiões muito claras mas deixa a transição forte demais, e representar o degrau da comparação com funções suaves: os <em>Convolution Shadow Maps</em> aproximam o degrau com uma expansão de Fourier em 1D, e os <em>Exponential Shadow Maps</em> (ESM), com uma exponencial.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/sh-vsm-comp.webp" alt="Comparação entre shadow map comum, PCF bilinear e variance shadow map" loading="lazy">
+	<img src="img/sh-bleeding.webp" alt="Bule projetando sombra com light bleeding na borda" loading="lazy">
+</div><figcaption>Shadow map, PCF bilinear e VSM (esquerda); light bleeding no VSM (direita).</figcaption></figure>
+
+<h2 id="industria">O que a indústria usa</h2>
+
+<p>Os slides fecham com um resumo das escolhas práticas. Entre shadow volumes e shadow mapping, usa-se shadow mapping. Contra o aliasing perspectivo e os limites de resolução, prefere-se o cascaded shadow map aos mapas com deformação perspectiva. Para sombras duras com bordas suaves, usa-se PCF; para sombras muito suaves, VSM. Contra o light bleeding, ainda que com ressalvas, exponential shadow maps. E, para melhorar o resultado geral, oclusão ambiente, que aproxima a iluminação global, e efeitos em espaço de tela como profundidade de campo e motion blur, que ajudam a disfarçar artefatos de sombra.</p>
+
+<h2 id="lanterna">Questão de prova: a lanterna</h2>
+
+<div class="exam"><strong>Prova 2 de 2024 (<a href="prova2-2024.html#q2">ver a prova resolvida</a>), questão 2</strong>
+<p>"É exibido abaixo a renderização de uma cena seguindo a técnica de shadow map, assim como visto em sala de aula. Repare que a região entre a cena escura e a clara é delimitada por uma reta. É desejado que seja feito um contorno na região iluminada, simulando uma lanterna. Escreva um pseudocódigo, ou explique os passos necessários, para que tal objetivo seja alcançado. Adicionalmente, explique por que a região iluminada se comporta da maneira exibida."</p></div>
+
+<p>Comecemos pelo porquê. A região iluminada é exatamente a parte da cena que cai dentro do frustum da luz usado na primeira passada. Esse frustum é uma pirâmide de base retangular (uma projeção perspectiva com <em>aspect</em> 1, no exemplo da aula), e o shadow map é uma textura, que por definição é um retângulo de texels endereçado por <var>s</var>.xy ∈ [0, 1]². A interseção dessa pirâmide com o chão é um quadrilátero, cujas bordas são as projeções dos planos laterais do frustum, e portanto retas. Fora delas, <var>s</var>.xy sai de [0, 1]: não existe informação de profundidade ali, e a implementação ou trata esses fragmentos como sombra, ou repete a borda do mapa (<code>CLAMP_TO_EDGE</code>), produzindo, em qualquer caso, um limite reto entre a área clara e a escura. Nada no algoritmo sabe o que é um cone de luz: ele só sabe o que está dentro da "câmera" da luz, e essa câmera tem tela retangular.</p>
+
+<p>Para obter o contorno circular de uma lanterna, é preciso modular a luz por uma máscara circular no espaço da luz. A forma mais próxima do que se viu em aula é a <em>textura projetiva</em> (às vezes chamada de <em>cookie</em>): cria-se uma textura do mesmo formato do mapa, preta, com um círculo branco no centro cuja intensidade decai do centro para a borda como uma gaussiana, e, no fragment shader da segunda passada, consulta-se essa textura nas mesmas coordenadas <var>s</var>.xy usadas para o shadow map. O valor lido multiplica a visibilidade, funcionando como uma operação de máscara: só onde o shadow map diz "iluminado" <em>e</em> a máscara é clara o fragmento recebe luz difusa e especular. Alternativamente, sem textura, a máscara pode ser calculada no próprio shader pela distância de <var>s</var>.xy ao centro (0,5; 0,5), ou pelo ângulo entre a direção do fragmento e o eixo da lanterna, como num spot light clássico. Tanto faz montar a textura na CPU, uma única vez, ou calcular a máscara na GPU, por fragmento.</p>
+
+<pre><code>// 2ª passada, fragment shader (acrescentando a lanterna ao exemplo da aula)
+vec3 s = 0.5 * lposition.xyz / lposition.w + 0.5;
+float visibility = pcf(shadowMap, s);           // 0 = sombra, 1 = luz
+
+// fora do frustum da luz não há lanterna
+bool dentro = all(greaterThanEqual(s, vec3(0.0))) &amp;&amp; all(lessThanEqual(s, vec3(1.0)));
+
+// máscara circular: textura (cookie) OU cálculo direto
+float mascara = texture(lanternaTex, s.xy).r;           // círculo branco gaussiano em fundo preto
+// float d = distance(s.xy, vec2(0.5));
+// float mascara = 1.0 - smoothstep(0.35, 0.5, d);       // borda suave do círculo
+
+float luz = dentro ? visibility * mascara : 0.0;
+fragColor = texture(textureMap, uv) * (ambiente + luz * (difusa + especular));</code></pre>
+
+<p>Repare que a máscara é aplicada apenas às componentes difusa e especular, que dependem da lanterna; a ambiente continua valendo em toda a cena, para que o resto não fique completamente preto. Com a borda suave do <code>smoothstep</code> ou da gaussiana, o contorno do círculo imita também a queda de intensidade das lanternas reais, mais fortes no centro do facho.</p>
+
+<nav class="chapter-nav"><a href="teoria.html">← Sumário</a><a href="modelagem.html">Modelagem geométrica →</a></nav>
+</article>
+</main>
+</body>
+</html>

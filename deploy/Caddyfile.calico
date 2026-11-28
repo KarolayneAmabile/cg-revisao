@@ -1,0 +1,17 @@
+# Bloco a acrescentar no deploy/Caddyfile do calico (não é usado por este repositório).
+# O contêiner da revisão entra só na rede calico_web com o apelido "revisao" e escuta na
+# porta 3000. Enquanto ele não existir, este endereço responde 502; o calico não é afetado.
+revisao-cg.karolayne.com {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		-Server
+	}
+
+	reverse_proxy revisao:3000
+}

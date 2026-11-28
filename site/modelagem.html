@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<title>Modelagem geométrica · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html" aria-current="page">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html">Provas</a>
+</nav></header>
+<main>
+<article class="book">
+<p class="small muted" style="font-family:var(--sans);margin-bottom:4px">Capítulo 2</p>
+<h1>Modelagem geométrica</h1>
+
+<nav class="toc panel"><strong>Neste capítulo</strong><ol>
+	<li><a href="#mod-vis">Modelagem e visualização</a></li>
+	<li><a href="#solido">O que é um sólido</a></li>
+	<li><a href="#historico">De arames a sólidos: um breve histórico</a></li>
+	<li><a href="#decomp">Modelos de decomposição: voxels, células, quadtrees, octrees e BSP</a></li>
+	<li><a href="#malhas">Malhas de polígonos e nível de detalhe</a></li>
+	<li><a href="#arame">Modelos de arame e de superfície</a></li>
+	<li><a href="#csg">Geometria construtiva de sólidos (CSG)</a></li>
+	<li><a href="#brep">Representação por fronteira (B-rep)</a></li>
+	<li><a href="#estruturas">Estruturas de dados para malhas: da codificação explícita à winged-edge</a></li>
+	<li><a href="#outros">Híbridos, features, paramétricos e non-manifold</a></li>
+	<li><a href="#comparacao">Comparação e conversões entre representações</a></li>
+</ol></nav>
+
+<h2 id="mod-vis">Modelagem e visualização</h2>
+
+<p>A computação gráfica, entendida como síntese de imagens, parte de <em>modelos</em> e produz <em>imagens</em>. O caminho inverso, de imagens para modelos, é o da visão computacional, e o processamento de imagens transforma imagens em outras imagens. A <em>modelagem geométrica</em> é a área que estuda como descrever os objetos de uma cena, e numa aplicação gráfica interativa ela convive com a visualização, mas as duas tratam de problemas diferentes. A modelagem se interessa pela descrição da cena: externamente, ela existe na forma de um arquivo com as informações geométricas e outras (materiais, hierarquia, animações); internamente, durante a execução do programa, ela é uma estrutura de dados residente na memória. A visualização se interessa por exibir essa cena a partir de uma câmera, isto é, de uma posição do observador. Em princípio, os dois conceitos são independentes: o mesmo modelo pode ser visto de infinitas câmeras, e a mesma técnica de visualização serve a qualquer modelo.</p>
+
+<p>Para organizar o estudo dos modelos, Ari Requicha propôs o <em>paradigma dos universos</em>, que separa quatro níveis de abstração. No universo <em>físico</em> (F) estão os objetos reais que se quer modelar. No universo <em>matemático</em> (M) estão as descrições abstratas desses objetos, como conjuntos de pontos do espaço. No universo de <em>representação</em> (R) estão as descrições finitas e simbólicas dos objetos matemáticos, aquilo que pode ser escrito num arquivo. E no universo de <em>implementação</em> (I) estão as estruturas de dados concretas de um programa. Os problemas da área se distribuem por esses níveis: estudar os fenômenos em F e definir os modelos; estudar as relações entre R e M e definir representações para os modelos de M; estudar conversões entre representações; definir métodos de implementação e comparar estratégias em I.</p>
+
+<h2 id="solido">O que é um sólido</h2>
+
+<p>Os objetos do universo físico que mais interessam à modelagem são os <em>sólidos</em>. Matematicamente, assume-se que um sólido é um conjunto tridimensional de pontos, e esse conjunto pode ser descrito de duas maneiras: pela sua <em>fronteira</em>, a superfície que o delimita, ou por um <em>campo escalar</em>, uma função definida no espaço que diz, para cada ponto, se ele pertence ao sólido; o campo pode ser dado por equações ou por amostras. A geometria e a topologia diferenciais fornecem o vocabulário para esses objetos, e lembram que a geometria pode ser complicada: há superfícies não orientáveis, como a faixa de Möbius, que tem um só lado e uma só borda, a garrafa de Klein, que, diferentemente do toro, não tem "dentro" e "fora", e a superfície romana, obtida costurando-se uma faixa de Möbius à borda de um disco. Um modelador de sólidos precisa excluir esses casos.</p>
+
+<figure class="fig"><img src="img/md-klein.webp" alt="Um nó e uma garrafa de Klein em malha" loading="lazy"><figcaption>Um nó e uma garrafa de Klein (não orientável): geometria pode ser complicada.</figcaption></figure>
+
+<p>Os modelos gráficos antigos sofriam de falta de robustez, incompletude e aplicabilidade limitada. O objetivo da modelagem de sólidos é uma representação completa, capaz de responder a qualquer pergunta geométrica sobre o objeto, por exemplo as de um robô que vai manipulá-lo, sem ajuda de um ser humano. As duas grandes questões são a integridade e a complexidade. Das representações, espera-se poder expressivo; validade, no sentido de corresponder a algo fabricável; desambiguidade e unicidade; linguagens de descrição com operações de construção; concisão, isto é, pouca memória; e facilidade computacional.</p>
+
+<p>Um modelo sólido deve, além disso, satisfazer algumas propriedades matemáticas. A <em>rigidez</em> exige que a forma não mude quando o objeto é movido: distâncias e ângulos são preservados no espaço euclidiano. A <em>finitude</em> exige que o objeto tenha extensão finita, como todo objeto físico. A <em>solidez</em> exige que não haja faces nem arestas penduradas, soltas do volume. O <em>fechamento sob operações booleanas</em> exige que união, interseção e diferença de sólidos produzam outro sólido, que pode servir de entrada para novas operações. A <em>descrição finita</em> exige que uma quantidade finita de dados baste para descrever o conjunto de pontos. E o <em>determinismo de fronteira</em> exige que a fronteira de um sólido defina o sólido sem ambiguidade.</p>
+
+<h2 id="historico">De arames a sólidos: um breve histórico</h2>
+
+<p>Os primeiros modelos foram os de <em>arame</em> (<em>wireframe</em>), que representam o objeto por pontos e arestas sobre a superfície; como veremos, são ambíguos. Nos anos 1960 surgiu a modelagem por <em>superfícies</em>, que dá a descrição matemática das superfícies que delimitam o objeto, mas faz poucos testes de integridade. Nos anos 1970 veio a modelagem de <em>sólidos</em>, que contém, implícita ou explicitamente, informação de fechamento e conectividade dos objetos e garante sua realização física; é a base dos sistemas CAD/CAM da indústria. A tese de Ian Braid em Cambridge, que introduziu o sistema BUILD, deu origem à linhagem ROMULUS, Parasolid e ACIS, e vários grupos pelo mundo desenvolveram sistemas na mesma época (PADL em Rochester, GLIDE em Carnegie-Mellon, TIPS-1 em Hokkaido, entre outros). Nos anos 1980 chegou o estado da arte, a modelagem de <em>dimensão mista</em> ou <em>non-manifold</em>, que representa objetos com estruturas internas ou elementos pendentes de dimensão inferior, como o ACIS usado no AutoCAD.</p>
+
+<p>As representações de sólidos se agrupam, conforme as duas formas de descrever conjuntos de pontos, em três tipos: por <em>bordo</em> (<em>B-rep</em>, <em>boundary representation</em>), <em>implícita</em> ou construtiva (CSG, <em>constructive solid geometry</em>) e por <em>enumeração do espaço em células</em> (voxels, octrees, BSP-trees). Numa classificação mais detalhada, os slides listam modelos de decomposição, de arame, de superfície, de sólido (construtivos, de fronteira e híbridos), baseados em features e de dimensão mista.</p>
+
+<h2 id="decomp">Modelos de decomposição: voxels, células, quadtrees, octrees e BSP</h2>
+
+<p>Um <em>modelo de decomposição</em> representa um conjunto de pontos como uma coleção de objetos simples, tirados de uma coleção fixa de tipos primitivos, combinados por uma única operação de "colagem". Há três variantes. Na <em>enumeração exaustiva</em>, todo o espaço é dividido igualmente em blocos cúbicos de mesmo tamanho, os <em>voxels</em> (de <em>volume element</em>), e uma matriz 3D guarda, para cada bloco, a informação sobre o material ou a falta dele. É o equivalente 3D de uma imagem de pixels, usado extensivamente em computação gráfica para medicina, em que estruturas da cabeça e do cérebro são extraídas de dezenas ou centenas de fatias de tomografia. É eficiente para consultas, mas requer armazenamento significativo (a memória cresce com o cubo da resolução), e sua acurácia é limitada, a menos que os voxels sejam extremamente pequenos.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/md-voxel.webp" alt="Toro representado por voxels" loading="lazy">
+	<img src="img/md-voxel-cabeca.webp" alt="Cabeça humana reconstruída a partir de voxels de tomografia" loading="lazy">
+</div><figcaption>Enumeração exaustiva: um toro em voxels e uma cabeça extraída de 150 fatias de tomografia.</figcaption></figure>
+
+<p>Na <em>decomposição celular</em>, há uma variedade de tipos de células básicas, criadas como instâncias parametrizadas, e o mesmo operador de colagem. As células, irregulares, podem ser quaisquer objetos topologicamente equivalentes a uma esfera, isto é, sem buracos. O exemplo típico são as malhas de elementos finitos (FEM, <em>Finite Element Meshes</em>) usadas na análise estrutural por elementos finitos (FEA).</p>
+
+<figure class="fig"><img src="img/md-fem.webp" alt="Peça decomposta em elementos finitos e resultados de análise estrutural em cores" loading="lazy"><figcaption>Decomposição celular: malhas de elementos finitos e o resultado de uma análise.</figcaption></figure>
+
+<p>A <em>subdivisão do espaço</em> foi inventada para superar o grande consumo de memória da enumeração exaustiva. Trata-se de um esquema adaptativo, baseado na grade tridimensional da enumeração, mas que só subdivide onde é necessário. As representações por células dividem o espaço em sub-regiões convexas: cubos de tamanho igual, na enumeração exaustiva; cubos cujos lados são potências de 2, nas octrees; poliedros convexos quaisquer, nas BSP-trees. Às células são atribuídos valores de um campo escalar <var>F</var>(<var>x</var>, <var>y</var>, <var>z</var>), assumido constante dentro de cada célula, e o sólido é definido como o conjunto de pontos tais que <var>A</var> &lt; <var>F</var>(<var>x</var>, <var>y</var>, <var>z</var>) &lt; <var>B</var>, para valores <var>A</var> e <var>B</var> estipulados.</p>
+
+<p>A <em>quadtree</em> (no plano) e a <em>octree</em> (no espaço) são árvores para a decomposição hierárquica. Numa quadtree, todo nó representa um quadrado no plano, e todo nó interno tem exatamente quatro filhos, que representam os quadrantes do pai: noroeste, nordeste, sudoeste e sudeste. A subdivisão continua segundo algum critério de parada. Um critério clássico para representar uma forma começa com um quadrado envolvendo todo o objeto, que é dividido em quatro; cada quadrado é classificado como <em>cheio</em> (totalmente dentro do objeto), <em>vazio</em> (totalmente fora) ou <em>cheio-vazio</em> (parcialmente ocupado), e apenas os cheio-vazios são subdivididos de novo, até que só restem quadrados cheios e vazios ou que se atinja uma resolução mínima. A octree é idêntica, no espaço 3D: o cubo é dividido em oito subcubos.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/md-quadtree.webp" alt="Quadtree: quadrado subdividido e a árvore correspondente com nós cheios, vazios e parciais" loading="lazy">
+	<img src="img/md-octree.webp" alt="Octree: cubo subdividido em oito e árvore com oito filhos por nó" loading="lazy">
+</div><figcaption>Quadtree (esquerda) e octree (direita): cada nó interno tem 4 ou 8 filhos.</figcaption></figure>
+
+<figure class="fig"><img src="img/md-quadtree-ex.webp" alt="Sequência de subdivisões de uma quadtree aproximando uma forma" loading="lazy"><figcaption>Subdivisões sucessivas de uma quadtree aproximando uma forma: só os quadrados parcialmente ocupados são divididos.</figcaption></figure>
+
+<p>Quadtrees e octrees podem guardar diferentes tipos de dados, como conjuntos de pontos e malhas poligonais, e são muito usadas em <em>frustum culling</em>, detecção de colisão e operações de união e interseção. A propriedade que as torna eficientes é hierárquica: se um nó pai é (ou não é) relevante para uma consulta, todos os seus filhos também são (ou não são), e a subárvore inteira pode ser aceita ou descartada de uma só vez. A desvantagem é que são trabalhosas de manipular. A <em>BSP-tree</em> (<em>Binary Space Partitioning</em>) generaliza a ideia: cada nó divide o espaço em dois por um plano qualquer, não necessariamente alinhado aos eixos, e as folhas são regiões convexas.</p>
+
+<figure class="fig"><img src="img/md-bsp.webp" alt="BSP-tree: polígono original, particionamento espacial por retas e a árvore binária" loading="lazy"><figcaption>BSP-tree: o objeto original, o particionamento do espaço por planos (retas, em 2D) e a árvore binária correspondente.</figcaption></figure>
+
+<h2 id="malhas">Malhas de polígonos e nível de detalhe</h2>
+
+<p>A representação mais usada em computação gráfica de tempo real é a <em>malha de polígonos</em>: o modelo 3D é construído por grupos de polígonos que aproximam sua superfície. Como cada polígono é planar, é necessária uma grande quantidade deles para dar a impressão de superfícies curvas. Malhas podem ser construídas (<em>tesselação</em>) a partir de representações abstratas, como a equação de uma esfera, ou de nuvens de pontos obtidas por escaneamento.</p>
+
+<figure class="fig"><img src="img/md-malha.webp" alt="Mesmo personagem com 10 mil e com mil polígonos" loading="lazy"><figcaption>O mesmo modelo com 10 mil e com mil polígonos.</figcaption></figure>
+
+<p>Costuma-se usar triângulos como polígono das malhas. Um triângulo tem exatamente três vértices por face e é sempre planar, o que não vale para polígonos com mais lados; um vértice pode pertencer a qualquer número de faces; e a adjacência pode ser calculada em tempo constante. Há formas compactas de organizar malhas de triângulos. Na <em>strip</em> (faixa), o primeiro triângulo é desenhado com três vértices e cada um dos seguintes com apenas um vértice novo, que forma um triângulo com os dois anteriores. No <em>fan</em> (leque), todos os triângulos compartilham um vértice central. Em ambos os casos, os vértices comuns a vários polígonos são enviados e processados uma única vez.</p>
+
+<figure class="fig"><img src="img/md-stripfan.webp" alt="Triangle strip e triangle fan" loading="lazy"><figcaption>Triangle strip (esquerda) e triangle fan (direita).</figcaption></figure>
+
+<p>Isso leva ao problema geral das malhas: quanto mais polígonos, menos facetada fica a superfície curva, mas mais tempo de processamento é necessário. A resposta é o <em>nível de detalhe</em> (LOD, <em>Level of Detail</em>). À medida que a distância da câmera a um modelo aumenta, o espaço que ele ocupa na janela diminui e, consequentemente, o detalhe com que ele é visualizado também. Torna-se desnecessário e ineficiente desenhá-lo com todo o detalhe. O LOD permite definir representações alternativas de um objeto, normalmente de resoluções distintas, cada uma ativada segundo um critério de decisão pré-determinado; o mais usado é a distância do modelo à câmera.</p>
+
+<figure class="fig"><img src="img/md-lod.webp" alt="Veículo com 8000, 1200, 250 e 50 polígonos conforme a distância" loading="lazy"><figcaption>LOD discreto: o mesmo veículo com 8000, 1200, 250 e 50 polígonos.</figcaption></figure>
+
+<p>O LOD pode ser <em>discreto</em> ou <em>contínuo</em>. No discreto, as diferentes representações são construídas num pré-processamento, cada uma associada a um intervalo de distâncias à câmera; durante a execução, calcula-se a distância e escolhe-se o nível correspondente. É o que fazem o nó LOD do VRML e do X3D. No contínuo, os níveis de detalhe são gerados em tempo de execução. Uma extensão do LOD contínuo é o <em>view-dependent LOD</em>, que usa a posição do observador para definir o detalhe de cada parte do modelo, e não do modelo inteiro; é o caso clássico da visualização de terrenos, em que a região perto do observador tem muitos triângulos e o horizonte tem poucos.</p>
+
+<h2 id="arame">Modelos de arame e de superfície</h2>
+
+<p>O <em>modelo de arame</em> representa apenas arestas, isto é, pontos e as conexões entre eles. Sua vantagem é a simplicidade e a velocidade de visualização, já que só se desenham linhas. Seus problemas, porém, são sérios. É difícil realizar com ele operações próprias de sólidos, como calcular massa ou volume, determinar se um ponto está dentro do objeto ou gerar caminhos de ferramenta para máquinas de controle numérico (NC). E, sobretudo, a representação é <em>ambígua</em>.</p>
+
+<figure class="fig"><img src="img/md-wireframe.webp" alt="Um cubo em wireframe e dois sólidos diferentes que correspondem a ele" loading="lazy"><figcaption>Ambiguidade: o mesmo desenho de arame admite mais de um sólido válido.</figcaption></figure>
+
+<p>Uma representação é <em>única</em> quando o modelo associado tem uma única representação, e é <em>ambígua</em> quando pode representar mais de um modelo. No arame, o mesmo conjunto de arestas pode corresponder a sólidos diferentes, por exemplo, quais faces de uma caixa estão fechadas e quais são vãos, e isso é catastrófico: inviabiliza máquinas de controle numérico, que precisam saber exatamente onde há material.</p>
+
+<p>Os <em>modelos de superfície</em> são mais poderosos que os de arame porque guardam descrições matemáticas da forma das superfícies dos objetos, podendo representar superfícies fechadas (um volume) ou abertas. A maioria dos pacotes 3D usa modelagem de superfície, que é boa para visualizar superfícies complexas e gerar caminhos de NC sobre elas. Mas as superfícies não estão necessariamente bem conectadas, nenhuma informação de conectividade é armazenada, e as informações de volume são ambíguas e difíceis de calcular; propriedades de massa não fazem sentido. Os <em>modelos de sólido</em>, por fim, constroem componentes que são de fato objetos sólidos, e não uma malha de linhas trançadas.</p>
+
+<h2 id="csg">Geometria construtiva de sólidos (CSG)</h2>
+
+<p>O <em>modelo construtivo</em> representa um conjunto de pontos como combinação de conjuntos de pontos de primitivas. Cada primitiva é uma instância de um tipo de sólido primitivo, e as operações para combiná-las são a união, a interseção e a diferença. A representação é muito eficiente em armazenamento, mas a visualização exige que as curvas e superfícies individuais sejam combinadas e avaliadas, o que é muito caro computacionalmente.</p>
+
+<p>Há dois tipos de modelos construtivos. No modelo <em>half-space</em> (semiespaço), funções <var>f</var>(<var>x</var>, <var>y</var>, <var>z</var>) dividem o espaço em duas metades, <var>f</var> &lt; 0 e <var>f</var> &gt; 0; as metades podem ser limitadas, como o interior de uma esfera, ou ilimitadas, como o interior de um cilindro infinito <var>x</var>² + <var>y</var>² &lt; <var>r</var>². Um cilindro finito, por exemplo, é a interseção do cilindro infinito com os semiespaços <var>z</var> &gt; <var>a</var> e <var>z</var> &lt; <var>b</var>. No modelo <em>CSG</em>, o usuário interage apenas com sólidos limitados, e o computador os modela internamente como combinações de semiespaços. Quase toda modelagem construtiva usa CSG, porque é mais fácil para o usuário.</p>
+
+<figure class="fig"><img src="img/md-halfspace.webp" alt="Cilindro infinito, dois planos e o cilindro finito resultante da interseção" loading="lazy"><figcaption>Semiespaços: cilindro infinito ∩ (<var>z</var> &gt; <var>a</var>) ∩ (<var>z</var> &lt; <var>b</var>) = cilindro finito.</figcaption></figure>
+
+<p>As operações do CSG são <em>regularizadas</em>. Um objeto é <em>regular</em> se o fechamento do interior do seu conjunto de pontos é igual ao próprio conjunto. A regularização (tomar o interior e depois o fechamento) elimina partes de dimensão inferior que uma operação de conjuntos comum poderia gerar, como a face isolada que resulta da interseção de dois cubos que apenas se tocam, e é isso que garante o fechamento sob operações booleanas. As primitivas típicas são esfera, cilindro, caixa (<em>brick</em>), cone, toro e cotovelo, posicionadas por uma matriz de transformação e controladas por poucos parâmetros.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/md-primitivas.webp" alt="Primitivas CSG: esfera, cilindro, caixa, cone, toro e cotovelo" loading="lazy">
+	<img src="img/md-booleanas.webp" alt="União, interseção e diferença entre um cubo e uma esfera" loading="lazy">
+</div><figcaption>Primitivas e as três operações booleanas entre um cubo e uma esfera.</figcaption></figure>
+
+<p>Um modelo CSG é codificado por uma <em>árvore</em>. Os nós internos contêm operações de conjunto ou transformações lineares afins; as folhas contêm objetos primitivos, tipicamente quádricas. Avaliar a árvore de baixo para cima produz o sólido final, e a mesma peça pode ter várias árvores diferentes, ou seja, o CSG não é uma representação única.</p>
+
+<figure class="fig"><img src="img/md-arvore-csg.webp" alt="Árvore CSG com nós de união, interseção e subtração e primitivas nas folhas" loading="lazy"><figcaption>Árvore CSG: operações nos nós internos, primitivas nas folhas.</figcaption></figure>
+
+<h2 id="brep">Representação por fronteira (B-rep)</h2>
+
+<p>O <em>modelo de fronteira</em> representa um conjunto de pontos pela sua fronteira. A fronteira de um sólido é formada por superfícies; a de uma superfície, por faces; a de uma face, por curvas ou arestas; a de uma aresta, por vértices. A maioria dos pacotes de modelagem de sólidos usa B-rep para armazenar os modelos. O sólido é considerado delimitado por um conjunto de faces, cada uma com uma representação matemática compacta: um plano, um toro, um cilindro, ou uma superfície paramétrica como a de Bézier. No caso poliedral, o modelo 3D é definido por um conjunto de polígonos que delimitam uma região fechada no espaço, e esses polígonos são as faces do poliedro.</p>
+
+<figure class="fig"><img src="img/md-fronteira.webp" alt="Sólido decomposto em faces, arestas e vértices" loading="lazy"><figcaption>Fronteira de um sólido: faces, arestas e vértices.</figcaption></figure>
+
+<p>Uma B-rep separa duas espécies de informação. A <em>topologia</em> diz quem está ligado a quem: quais arestas formam cada face, quais vértices limitam cada aresta. A <em>geometria</em> dá as medidas: as coordenadas dos vértices e as equações das superfícies. O grafo B-rep mostra essa organização, com o sólido no topo, as faces, as arestas e os vértices abaixo, e as coordenadas como folhas.</p>
+
+<figure class="fig"><img src="img/md-grafo-brep.webp" alt="Grafo B-rep de uma pirâmide: sólido, faces, arestas, vértices, com topologia em cima e geometria embaixo" loading="lazy"><figcaption>Grafo B-rep: topologia (conectividade) e geometria (coordenadas).</figcaption></figure>
+
+<p>Há três maneiras usuais de guardar uma B-rep poliedral em listas. Com <em>uma lista</em>, cada face guarda explicitamente as coordenadas dos seus vértices. Com <em>duas listas</em>, guarda-se uma lista de vértices com as coordenadas e uma lista de faces, cada uma com os índices dos seus vértices. Com <em>três listas</em>, acrescenta-se uma lista de arestas: as faces referenciam arestas, e as arestas referenciam vértices. A próxima seção compara essas alternativas.</p>
+
+<p>Toda B-rep de um poliedro sem buracos obedece à <em>fórmula de Euler</em>, <var>V</var> − <var>A</var> + <var>F</var> = 2, em que <var>V</var>, <var>A</var> e <var>F</var> são os números de vértices, arestas e faces. Num cubo, 8 − 12 + 6 = 2. Os <em>operadores de Euler</em>, que acrescentam ou removem vértices, arestas e faces em conjunto, são usados para modificar a B-rep sem violar essa relação, o que ajuda a garantir que o resultado continua sendo um sólido válido.</p>
+
+<h2 id="estruturas">Estruturas de dados para malhas: da codificação explícita à winged-edge</h2>
+
+<p>A forma de codificar a topologia de uma malha determina quanto ela ocupa e quanto custa responder perguntas sobre vizinhança. A mais simples é a <em>codificação explícita</em>: cada face armazena a lista ordenada das coordenadas dos seus vértices, <var>P</var> = {(<var>x</var><sub>1</sub>, <var>y</var><sub>1</sub>, <var>z</var><sub>1</sub>), …, (<var>x</var><sub>n</sub>, <var>y</var><sub>n</sub>, <var>z</var><sub>n</sub>)}. Há muita redundância, porque um vértice compartilhado por várias faces é repetido em cada uma; as consultas são complicadas, porque descobrir adjacências exige rodar algoritmos geométricos que comparam coordenadas; e, ao desenhar a malha, cada aresta é desenhada duas vezes, uma por cada face que a compartilha, o que é ruim para plotadoras ou filmes.</p>
+
+<p>Com <em>ponteiros para uma lista de vértices</em>, os vértices são armazenados separadamente, numa lista, e as faces os referenciam por ponteiros ou índices. É o formato das duas listas, que dá maior economia de memória; mas achar adjacências ainda é complicado, e as arestas continuam desenhadas duas vezes. Com <em>ponteiros para uma lista de arestas</em>, há também uma lista de arestas; as faces referenciam suas arestas, as arestas são desenhadas uma única vez percorrendo-se a lista, e, introduzindo em cada aresta referências para as duas faces que a compartilham, fica fácil determinar as faces incidentes numa aresta.</p>
+
+<figure class="fig"><img src="img/md-exemplo-listas.webp" alt="Malha com dois polígonos P1 e P2, vértices V1 a V4 e arestas E1 a E5, com as listas correspondentes" loading="lazy"><figcaption>Uma malha com dois polígonos e suas listas de vértices, arestas e faces.</figcaption></figure>
+
+<p>A <em>winged-edge</em> (aresta alada), criada por Baumgart em 1974, foi um marco na representação por fronteira. Ela guarda a informação na estrutura associada às arestas, com um número fixo de campos: cada aresta conhece seus dois vértices, as duas faces que separa e as quatro arestas vizinhas, a anterior e a seguinte em cada face (as "asas"). Com isso, todos os nove tipos de relação de adjacência entre vértices, arestas e faces (quais arestas chegam a um vértice, quais faces cercam uma face, e assim por diante) são determinados em tempo constante. A estrutura é atualizada com os operadores de Euler, que garantem <var>V</var> − <var>A</var> + <var>F</var> = 2. Variações da mesma ideia são a <em>half-edge</em>, que divide cada aresta em duas semiarestas orientadas, e a <em>face-edge</em>; a <em>quad-edge</em>, de Guibas e Stolfi, é outra codificação clássica.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/md-winged.webp" alt="Aresta alada: aresta E entre vértices, faces F1 e F2 e quatro arestas vizinhas" loading="lazy">
+	<img src="img/md-adjacencias.webp" alt="Os nove tipos de relação de adjacência entre vértices, arestas e faces" loading="lazy">
+</div><figcaption>Winged-edge (esquerda) e os nove tipos de adjacência que ela responde em tempo constante (direita).</figcaption></figure>
+
+<p>A <em>radial-edge</em>, criada por Weiler em 1986, representa objetos non-manifold. Ela armazena a lista ordenada de faces incidentes numa aresta, que pode ter mais de duas, e é muito mais complicada que a winged-edge.</p>
+
+<h2 id="outros">Híbridos, features, paramétricos e non-manifold</h2>
+
+<p>Os métodos CSG e B-rep são frequentemente combinados. Cada um tem limitações, e componentes difíceis de criar com um deles podem ser gerados mais facilmente com a combinação; a maioria dos modeladores comerciais é <em>híbrida</em>. O lado B-rep oferece operações sobre perfis 2D, como extrusão, revolução, varredura e mesclagem de perfis; o lado CSG oferece primitivas sólidas (cilindro, cone etc.) como blocos de construção e as operações booleanas. Modelos sólidos são conhecidos por serem representações completas, válidas e não ambíguas. Um sólido <em>completo</em> permite classificar qualquer ponto do espaço como dentro, fora ou sobre o objeto, classificação chamada de <em>endereçabilidade espacial</em> ou de pertinência a conjunto. Um sólido <em>válido</em> não tem arestas ou faces penduradas, e só assim permite análise de interferência, cálculo de propriedades de massa, análise por elementos finitos, CAPP, visão de máquina e programação de NC.</p>
+
+<figure class="fig"><img src="img/md-hibrido.webp" alt="Peça sólida e o esquema que combina B-rep (extrusão, revolução, varredura) e CSG (primitivas e booleanas)" loading="lazy"><figcaption>Modelos híbridos: B-rep e CSG combinados.</figcaption></figure>
+
+<p>As funções de modelagem sólida à disposição do usuário incluem a criação de primitivas; as operações booleanas; as operações de "revolução", que usam seções 2D para gerar sólidos 3D por extrusão, revolução, varredura ou formação por seções; e as operações de superfície, que atuam diretamente nas faces, arestas e vértices do modelo, como chanfro, arredondamento, inclinação (<em>draft</em>) e casca (<em>shell</em>).</p>
+
+<p>Na <em>modelagem baseada em features</em>, o usuário trabalha com elementos de significado para a engenharia, em vez de formas analíticas. Uma feature é um constituinte físico de uma peça, mapeável para uma forma geométrica genérica, tecnicamente significante do ponto de vista da engenharia e com propriedades previsíveis: furos, rasgos, chanfros, ressaltos. Features funcionam como primitivas de engenharia, de nível mais alto, e seu significado pode envolver a função da feature, como ela é produzida e que ações sua presença deve disparar. O conjunto fixo de features dos modeladores ainda é limitado para uso industrial, e por isso a biblioteca de features deve ser extensível.</p>
+
+<p>A <em>modelagem paramétrica</em> cria modelos com dimensões variáveis. Ligações bidirecionais entre o modelo e o esquema de cotas regeneram o modelo automaticamente quando uma dimensão muda e atualizam as dimensões relacionadas. Os parâmetros vêm das cotas de esboços 2D, das dimensões da geometria 3D, de parâmetros das operações de modelagem e de variáveis em equações do usuário, de modo que toda a geometria de uma peça pode ser controlada por poucos parâmetros-chave. Ela se divide em modelagem dirigida por dimensões, que usa parâmetros para especificar dimensões, e modelagem baseada em restrições, que usa restrições geométricas como paralelismo e concentricidade.</p>
+
+<p>Por fim, os <em>modelos non-manifold</em> lidam com situações que um sólido "comum" não representa: faces de duas peças que se tocam, para transferência de calor; elementos 1D e 2D dentro de um sólido, para propagação de rachaduras; materiais híbridos como painéis sanduíche. Há dois tipos de modeladores non-manifold: os que incluem entidades de dimensão mais baixa na estrutura de dados do sólido e os que se concentram em modelos compostos, os modelos celulares.</p>
+
+<figure class="fig"><img src="img/md-nonmanifold.webp" alt="Exemplos de configurações non-manifold: faces que se tocam numa aresta e cubos com elementos internos" loading="lazy"><figcaption>Configurações non-manifold: arestas compartilhadas por mais de duas faces, elementos internos.</figcaption></figure>
+
+<h2 id="comparacao">Comparação e conversões entre representações</h2>
+
+<p>Cada representação tem suas forças. No <strong>CSG</strong>, é fácil assegurar que o objeto é sólido, bastando que todas as primitivas o sejam, o que importa em engenharia e manufatura; também é fácil determinar se um ponto está no interior, na fronteira ou no exterior, testando-o contra as primitivas e combinando as respostas pela árvore. As operações booleanas são a base do CSG, e ele é bom para detecção de colisão. Na <strong>B-rep</strong>, ao contrário, garantir um sólido válido exige dados topológicos adicionais ou checagens de consistência. Em compensação, as interseções estão representadas explicitamente e é fácil exibir um ponto sobre a superfície, enquanto classificar um ponto como dentro, fora ou na fronteira é difícil e as operações booleanas são complicadas. A B-rep é mais flexível e tem um conjunto mais rico de operações, por isso é a escolha mais apropriada para sistemas CAD, embora o CSG tenha sido usado inicialmente em muitos sistemas comerciais por ser mais fácil de implementar. Nas <strong>representações por decomposição</strong>, classificar um ponto é imediato, bastando avaliar o sinal do campo no ponto, e as operações booleanas são fáceis (célula a célula); mas exibir um ponto sobre a superfície requer resolver uma equação, o que pode ser complicado.</p>
+
+<p>As conversões entre representações também têm custos diferentes. Converter CSG em B-rep é a chamada <em>avaliação da fronteira</em>; o caminho inverso, de B-rep para CSG, é muito mais complicado. Converter B-rep em células é simples, e de células para B-rep é relativamente simples, com o algoritmo <em>marching cubes</em>, que extrai uma malha de triângulos da superfície de nível de um campo amostrado em voxels. De CSG para células também é simples; de células para CSG, complicado.</p>
+
+<nav class="chapter-nav"><a href="sombras.html">← Sombras</a><a href="gltf.html">Formatos e glTF →</a></nav>
+</article>
+</main>
+</body>
+</html>

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<title>Animação · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html" aria-current="page">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html">Provas</a>
+</nav></header>
+<main>
+<article class="book">
+<p class="small muted" style="font-family:var(--sans);margin-bottom:4px">Capítulo 4</p>
+<h1>Animação: keyframes, esqueletos e quatérnios</h1>
+
+<nav class="toc panel"><strong>Neste capítulo</strong><ol>
+	<li><a href="#estados">Por que animar e quem anima</a></li>
+	<li><a href="#keyframes">Animação por keyframes e interpolação</a></li>
+	<li><a href="#vertice">Animação por vértice: morph targets e MD2</a></li>
+	<li><a href="#hierarquia">Hierarquias de frames: o tanque</a></li>
+	<li><a href="#skinning">Skinning: esqueleto e pele</a></li>
+	<li><a href="#euler">Ângulos de Euler e gimbal lock</a></li>
+	<li><a href="#quaternios">Quatérnios, LERP e SLERP</a></li>
+	<li><a href="#tempo">Animação independente da taxa de quadros</a></li>
+	<li><a href="#prova">Questão de prova: o emote de 3 segundos</a></li>
+	<li><a href="#three">Animação no Three.js: mixer, clip, action e crossfade</a></li>
+</ol></nav>
+
+<h2 id="estados">Por que animar e quem anima</h2>
+
+<p>Objetos estáticos são entediantes. É possível dar velocidade a um objeto rígido e movê-lo pela cena, mas seres vivos e veículos são feitos de partes que se movem separadamente sem deixar de pertencer ao todo: quando eu ando, meus braços vão comigo, e ao mesmo tempo balançam. Pense no jogador de um jogo de tiro em primeira pessoa: ele corre para a frente, para trás e para os lados, pula, cai, aterrissa e morre de várias maneiras. Cada um desses <em>estados</em> do jogo precisa de uma animação própria.</p>
+
+<p>No fluxo de produção, cabe ao artista criar a malha do personagem ou veículo (geometria, texturas e materiais) e criar as sequências de animação para cada estado da entidade. O programador recebe esses dados exportados, o que muitas vezes é a parte delicada, e precisa reproduzi-los no motor, escolhendo e combinando as animações conforme o estado do jogo.</p>
+
+<h2 id="keyframes">Animação por keyframes e interpolação</h2>
+
+<p>Na animação tradicional desenhada à mão, o animador sênior desenhava os <em>quadros-chave</em> (<em>keyframes</em>), as poses importantes do movimento, e o animador júnior preenchia os quadros intermediários (<em>in-betweens</em>). A computação gráfica usa a mesma divisão de trabalho, só que o "júnior" é o computador. Numa animação de 30 quadros por segundo, menos de 30 quadros são de fato definidos por segundo: os dados-chave são atribuídos aos keyframes, e os quadros intermediários são calculados por interpolação.</p>
+
+<figure class="fig"><img src="img/an-keyframe.webp" alt="Cinco quadros de um objeto girando e se deslocando entre o keyframe 0 e o keyframe 1" loading="lazy"><figcaption>Entre o keyframe 0 e o keyframe 1, posição e orientação são interpoladas.</figcaption></figure>
+
+<p>A interpolação mais simples é a linear. Dado um parâmetro <var>t</var> que vai de 0 a 1 entre um keyframe e o seguinte, o valor intermediário é</p>
+
+<div class="eq"><var>v</var><sub>i</sub> = <var>v</var><sub>1</sub> + <var>t</var> · (<var>v</var><sub>2</sub> − <var>v</var><sub>1</sub>) = (1 − <var>t</var>) · <var>v</var><sub>1</sub> + <var>t</var> · <var>v</var><sub>2</sub></div>
+
+<p>e <var>t</var> se obtém do tempo: se o keyframe <var>k</var> está no instante <var>t</var><sub>k</sub> e o seguinte em <var>t</var><sub>k+1</sub>, então <var>t</var> = (<var>tempo</var> − <var>t</var><sub>k</sub>) / (<var>t</var><sub>k+1</sub> − <var>t</var><sub>k</sub>). Essa fórmula funciona bem para posições e escalas; para rotações, como veremos, ela tem problemas, e é aí que entram os quatérnios.</p>
+
+<h2 id="vertice">Animação por vértice: morph targets e MD2</h2>
+
+<p>A forma mais direta de animar uma malha é guardar, em cada keyframe, a posição de todos os seus vértices: é a <em>animação por vértice</em> (<em>per-vertex animation</em>). Uma variante são os <em>morph targets</em> (ou <em>blend shapes</em>): poses pré-definidas dos vértices que, em tempo de execução, são interpoladas e combinadas. São ótimos para animação facial, em que cada expressão (sorriso, piscada, boca aberta) é um alvo, mas exigem um número enorme de alvos para movimentos ricos.</p>
+
+<figure class="fig"><img src="img/an-morph.webp" alt="Seis expressões faciais de um mesmo rosto usadas como morph targets" loading="lazy" style="max-width:340px"><figcaption>Morph targets: poses do mesmo rosto, combinadas em tempo de execução.</figcaption></figure>
+
+<p>O formato MD2, criado pela id Software para o Quake 2, é o exemplo clássico de animação por vértice. É fácil de ler e animar, é suportado por muitas ferramentas gratuitas e há muitos modelos disponíveis. Mas é antigo, armazena os keyframes de forma ineficiente, não é bom para animações realistas e dá muito trabalho aos artistas. O arquivo tem um cabeçalho (<code>MD2Header</code>) com o identificador, a versão, as dimensões da skin, o número de skins, vértices, coordenadas de textura, triângulos, comandos GL e quadros, e os deslocamentos (<em>offsets</em>) de cada bloco no arquivo; seguem-se os blocos de skins, coordenadas de textura, triângulos (com índices de vértice e de coordenada de textura), comandos GL e keyframes. Cada keyframe guarda uma escala e uma translação, um nome e a posição de <em>todos</em> os vértices, cada coordenada comprimida num <code>unsigned char</code> que a escala e a translação reconstroem. As posições entre quadros são obtidas por interpolação linear, com um parâmetro de 0,0 a 1,0 de um keyframe ao próximo, controlado pelas variáveis de quadro inicial, final, atual e seguinte.</p>
+
+<p>Para resultados melhores, mais eficientes e mais realistas, há alternativas: hierarquias de frames, hierarquias de ossos (juntas), skinning e quatérnios. São os assuntos das próximas seções.</p>
+
+<h2 id="hierarquia">Hierarquias de frames: o tanque</h2>
+
+<p>Uma <em>hierarquia de frames</em> organiza uma malha em partes que podem se mover separadamente: malhas podem conter malhas filhas, e essa estrutura, definida pelo artista ao criar o modelo, permite animar o objeto de forma fluida. Cada <em>frame</em> (nó da hierarquia) pode ter zero ou mais filhos e zero ou mais irmãos, e tem como propriedades um nome, uma matriz de transformação e dados de adjacência, entre outras. Todos os frames são alcançáveis a partir da raiz.</p>
+
+<figure class="fig"><img src="img/an-tanque.webp" alt="Tanque com torre e canhão" loading="lazy" style="max-width:460px"><figcaption>O tanque: a torre gira, o canhão sobe e desce, as rodas giram.</figcaption></figure>
+
+<p>O exemplo dos slides é um tanque cuja torre deve girar, cujo canhão deve subir e descer e cujas rodas devem girar. A hierarquia natural tem o casco como seção central e pai de todos; as rodas são filhas do casco e irmãs entre si; a torre é filha do casco; e o canhão é filho da torre. Os vértices das rodas formam uma submalha do casco: aonde o casco vai, as rodas vão; quando o casco gira, as rodas giram junto.</p>
+
+<p>Isso se traduz em <em>matrizes combinadas</em>. O tanque tem uma posição no mundo, e para levá-lo até ela construímos uma matriz. As submalhas podem ainda se mover e girar <em>em relação ao tanque</em>, independentemente do casco. A matriz combinada de uma parte junta as duas coisas: move, escala e gira a malha junto com o objeto inteiro e, além disso, move, escala e gira a submalha em relação à malha pai. Em termos de matrizes, a transformação final de um nó é a do pai multiplicada pela local:</p>
+
+<div class="eq"><var>M</var><sub>canhão, mundo</sub> = <var>M</var><sub>casco</sub> · <var>M</var><sub>torre</sub> · <var>M</var><sub>canhão</sub></div>
+
+<p>A ordem importa: a matriz local do canhão (sua elevação em torno do eixo da articulação) é aplicada primeiro, depois a da torre (seu giro sobre o casco), depois a do casco (posição e orientação no mundo). Girar a torre, portanto, gira também o canhão, mas elevar o canhão não mexe na torre. No exemplo do Porsche, girar apenas as malhas da roda e do pneu, sem mexer no carro, é exatamente esse tipo de transformação local.</p>
+
+<h2 id="skinning">Skinning: esqueleto e pele</h2>
+
+<p>Uma hierarquia de partes rígidas funciona bem para máquinas, mas não para seres vivos: num braço feito de duas peças rígidas, o cotovelo abre uma fenda ou dobra polígonos uns sobre os outros. O <em>skinning</em>, também chamado de animação esquelética, anima o modelo reduzindo esse "dobramento" e "vincamento" dos polígonos. O modelo passa a ter duas partes: a <em>pele</em> (<em>skin</em>), que é a malha de triângulos visível, e o <em>esqueleto</em>, uma hierarquia de ossos (ou juntas) separada da malha mas ligada a ela, de modo que animar o esqueleto anima os vértices da pele.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/an-juntas.webp" alt="Personagem em pose T: malha, e a malha colorida pelas juntas que influenciam cada região" loading="lazy">
+	<img src="img/an-hierarquia.webp" alt="Esqueleto humano com nomes das juntas e a árvore da hierarquia" loading="lazy">
+</div><figcaption>Associação de juntas a vértices (esquerda) e a hierarquia de juntas de um personagem (direita).</figcaption></figure>
+
+<p>A diferença essencial em relação à hierarquia rígida é que <em>vários ossos afetam cada vértice</em>, e cada osso tem um <em>peso</em> que determina quanto ele influencia aquele vértice em proporção aos outros. Os pesos de um vértice somam 1. Um vértice no meio do antebraço pode ser 100% do osso do antebraço; um vértice no cotovelo pode ser 50% do braço e 50% do antebraço, e por isso acompanha os dois pela metade, suavizando a dobra.</p>
+
+<p>Cada osso tem uma matriz de transformação. Mover uma junta move todas as juntas filhas (e as filhas delas, e assim por diante) e transforma os vértices correspondentes segundo os pesos. Para calcular a posição final de um vértice, cada transformação de junta é aplicada à posição do vértice, escalada pelo peso correspondente, e os resultados são somados. Mas há um detalhe: a matriz de uma junta leva do espaço <em>daquele osso</em> ao espaço do modelo, e os vértices da malha estão no espaço do modelo, na pose em que o esqueleto foi ligado à pele (a <em>bind pose</em>, normalmente a pose em T). Antes de aplicar a transformação animada, é preciso levar o vértice do espaço da pele para o espaço do osso. É para isso que servem as <em>matrizes de bind inversas</em> (IBMs, <em>Inverse Bind Matrices</em>, ou <em>Inverse Bone Matrices</em>): elas transformam do espaço da pele para o espaço de cada osso, e correspondem à inversa da transformação que, na bind pose, leva da raiz da hierarquia até aquele osso. Juntando tudo, com <var>B</var><sub>j</sub><sup>−1</sup> a IBM do osso <var>j</var>, <var>M</var><sub>j</sub> sua matriz animada (já combinada com a de todos os ancestrais) e <var>w</var><sub>j</sub> o peso:</p>
+
+<div class="eq"><var>v</var>′ = Σ<sub>j</sub> <var>w</var><sub>j</sub> · <var>M</var><sub>j</sub> · <var>B</var><sub>j</sub><sup>−1</sup> · <var>v</var>, &nbsp; com Σ<sub>j</sub> <var>w</var><sub>j</sub> = 1</div>
+
+<p>Note que, na bind pose, <var>M</var><sub>j</sub> = <var>B</var><sub>j</sub>, o produto vira a identidade e o vértice fica onde estava, como deveria. O algoritmo típico, portanto, tem três passos: transformar as posições dos vértices do espaço do objeto (espaço da pele) para o espaço do osso, usando as IBMs; aplicar a animação por keyframes daquele quadro, que transforma as posições de volta para o espaço da pele, agora na pose animada; e renderizar o modelo. Os dados necessários para definir a relação entre o esqueleto e a pele, extraídos do modelador quando se carrega a animação, são o número de vértices, o número de juntas, os pesos de cada vértice, os índices das juntas que influenciam cada vértice e as matrizes inversas. No glTF, por exemplo, os vértices trazem os atributos <code>JOINTS_0</code> e <code>WEIGHTS_0</code>, com até quatro juntas e pesos por vértice, e a <code>skin</code> traz a lista de juntas e o accessor com as matrizes de bind inversas.</p>
+
+<p>A desvantagem citada nos slides é que o skinning não reproduz movimento muscular realista, como um personagem flexionando o bíceps. Historicamente isso pesou mais no cinema que nos jogos, mas os jogos começaram a usar <em>controladores musculares</em>, presos aos ossos, que imitam o movimento dos músculos. (Como complemento: a soma ponderada de matrizes também faz a malha perder volume em torções e dobras fortes, o efeito conhecido como "embrulho de bala".)</p>
+
+<h2 id="euler">Ângulos de Euler e gimbal lock</h2>
+
+<p>Os ossos são posicionados e girados, e a forma mais intuitiva de descrever uma rotação são os <em>ângulos de Euler</em>: arfagem (<em>pitch</em>), guinada (<em>yaw</em>) e rolagem (<em>roll</em>), rotações sucessivas em torno de três eixos. Para animar, porém, precisamos interpolar as transformações dos ossos entre keyframes, e interpolar ângulos de Euler é problemático. Interpolar cada ângulo separadamente pode produzir resultados incorretos, com caminhos tortos e velocidade irregular, e há o <em>gimbal lock</em>: quando a rotação do meio atinge 90°, o primeiro e o terceiro eixos se alinham, e duas das três rotações passam a girar em torno do mesmo eixo. Perde-se um grau de liberdade, e certas orientações vizinhas só podem ser alcançadas com saltos bruscos nos ângulos.</p>
+
+<h2 id="quaternios">Quatérnios, LERP e SLERP</h2>
+
+<p>Os <em>quatérnios</em> são uma extensão dos números complexos e a alternativa usada para interpolar rotações, porque não sofrem de gimbal lock. Uma rotação pode ser representada por três ângulos de Euler ou por quatro componentes de um quatérnio: uma real, que pode ser pensada como um escalar, e três imaginárias, que podem ser pensadas como um vetor. Formalmente, um quatérnio é uma quádrupla</p>
+
+<div class="eq"><var>Q</var> = (<var>q</var><sub>x</sub>, <var>q</var><sub>y</sub>, <var>q</var><sub>z</sub>, <var>q</var><sub>w</sub>) = <var>q</var><sub>x</sub><b>i</b> + <var>q</var><sub>y</sub><b>j</b> + <var>q</var><sub>z</sub><b>k</b> + <var>q</var><sub>w</sub>, &nbsp; com <b>i</b>² = <b>j</b>² = <b>k</b>² = −1</div>
+
+<p>também escrito como [<var>w</var>, <var>x</var>, <var>y</var>, <var>z</var>] ou como [<var>s</var>, <b>v</b>], com <var>s</var> = <var>w</var> o escalar e <b>v</b> = (<var>x</var>, <var>y</var>, <var>z</var>) o vetor. Todos os quatérnios que representam rotações 3D têm comprimento unitário. A rotação de um ângulo θ em torno de um eixo unitário <b>u</b> é o quatérnio [cos(θ/2), sen(θ/2)·<b>u</b>]; daí as conversões dos slides para rotações em torno de cada eixo, <var>Q</var><sub>x</sub> = [cos(pitch/2), sen(pitch/2), 0, 0], <var>Q</var><sub>y</sub> = [cos(yaw/2), 0, sen(yaw/2), 0] e <var>Q</var><sub>z</sub> = [cos(roll/2), 0, 0, sen(roll/2)].</p>
+
+<p>Somar e subtrair quatérnios é fácil, componente a componente: se <var>p</var> = [<var>w</var><sub>1</sub>, <var>x</var><sub>1</sub>, <var>y</var><sub>1</sub>, <var>z</var><sub>1</sub>] e <var>q</var> = [<var>w</var><sub>2</sub>, <var>x</var><sub>2</sub>, <var>y</var><sub>2</sub>, <var>z</var><sub>2</sub>], então <var>p</var> + <var>q</var> = [<var>w</var><sub>1</sub>+<var>w</var><sub>2</sub>, <var>x</var><sub>1</sub>+<var>x</var><sub>2</sub>, <var>y</var><sub>1</sub>+<var>y</var><sub>2</sub>, <var>z</var><sub>1</sub>+<var>z</var><sub>2</sub>]. A multiplicação equivale a multiplicar duas matrizes de rotação, isto é, compõe as rotações:</p>
+
+<div class="eq"><var>p</var> · <var>q</var> = [<var>s</var><sub>1</sub><var>s</var><sub>2</sub> − <b>v</b><sub>1</sub>·<b>v</b><sub>2</sub>, &nbsp; <var>s</var><sub>1</sub><b>v</b><sub>2</sub> + <var>s</var><sub>2</sub><b>v</b><sub>1</sub> + <b>v</b><sub>1</sub>×<b>v</b><sub>2</sub>]</div>
+
+<p>e, como o produto vetorial não é comutativo, a multiplicação de quatérnios também não é, assim como a de matrizes de rotação. Como os artistas não pensam em quatérnios e o OpenGL não os suporta diretamente, a prática é fazer toda a interpolação com quatérnios e converter o resultado em matriz para renderizar. A conversão de um quatérnio unitário (<var>w</var>, <var>x</var>, <var>y</var>, <var>z</var>) na matriz de rotação 3×3 é</p>
+
+<div class="eq" style="font-size:.95rem">
+<table style="margin:0 auto;border-collapse:collapse;font-family:var(--serif)"><tr><td style="padding:2px 10px">1 − 2<var>y</var>² − 2<var>z</var>²</td><td style="padding:2px 10px">2<var>xy</var> − 2<var>wz</var></td><td style="padding:2px 10px">2<var>xz</var> + 2<var>wy</var></td></tr>
+<tr><td style="padding:2px 10px">2<var>xy</var> + 2<var>wz</var></td><td style="padding:2px 10px">1 − 2<var>x</var>² − 2<var>z</var>²</td><td style="padding:2px 10px">2<var>yz</var> − 2<var>wx</var></td></tr>
+<tr><td style="padding:2px 10px">2<var>xz</var> − 2<var>wy</var></td><td style="padding:2px 10px">2<var>yz</var> + 2<var>wx</var></td><td style="padding:2px 10px">1 − 2<var>x</var>² − 2<var>y</var>²</td></tr></table></div>
+
+<p>As vantagens dos quatérnios, em resumo, são a interpolação fácil entre dois deles, animação mais suave, menos espaço que matrizes (quatro números contra nove ou dezesseis) e conversão simples em matriz na hora de renderizar.</p>
+
+<p>Há duas maneiras de interpolar quatérnios. A <strong>LERP</strong> (interpolação linear) aplica a fórmula de sempre, LERP(<var>q</var><sub>0</sub>, <var>q</var><sub>1</sub>, <var>t</var>) = (1 − <var>t</var>)<var>q</var><sub>0</sub> + <var>t</var><var>q</var><sub>1</sub>. Geometricamente, ela anda pela <em>corda</em> que liga os dois pontos na esfera dos quatérnios unitários: os pontos intermediários ficam dentro da esfera, com comprimento menor que 1, e precisam ser renormalizados (a variante com normalização chama-se NLERP); mesmo assim, o ângulo varre mais devagar nas pontas e mais depressa no meio. A <strong>SLERP</strong> (interpolação linear esférica) anda pelo <em>arco</em> da esfera, com velocidade angular constante. Com θ = arccos(<var>q</var><sub>0</sub> · <var>q</var><sub>1</sub>), o ângulo entre os dois quatérnios,</p>
+
+<div class="eq">SLERP(<var>q</var><sub>0</sub>, <var>q</var><sub>1</sub>, <var>t</var>) = [sen((1 − <var>t</var>)θ) / sen θ] · <var>q</var><sub>0</sub> + [sen(<var>t</var>θ) / sen θ] · <var>q</var><sub>1</sub></div>
+
+<figure class="fig">
+<svg viewBox="0 0 420 260" role="img" aria-label="Interpolação de quatérnios: LERP segue a corda entre q0 e q1, por dentro da circunferência; SLERP segue o arco" font-family="system-ui, sans-serif" font-size="13">
+	<circle cx="210" cy="230" r="190" fill="none" stroke="var(--border)" stroke-width="1.5"/>
+	<path d="M 75.6 95.6 A 190 190 0 0 1 344.4 95.6" fill="none" stroke="var(--good)" stroke-width="3"/>
+	<line x1="75.6" y1="95.6" x2="344.4" y2="95.6" stroke="var(--again)" stroke-width="3" stroke-dasharray="7 5"/>
+	<line x1="210" y1="230" x2="75.6" y2="95.6" stroke="var(--muted)"/>
+	<line x1="210" y1="230" x2="344.4" y2="95.6" stroke="var(--muted)"/>
+	<line x1="210" y1="230" x2="210" y2="40" stroke="var(--muted)" stroke-dasharray="3 3"/>
+	<circle cx="75.6" cy="95.6" r="6" fill="var(--accent)"/><text x="40" y="88" fill="var(--text)">q₀</text>
+	<circle cx="344.4" cy="95.6" r="6" fill="var(--accent)"/><text x="355" y="88" fill="var(--text)">q₁</text>
+	<circle cx="210" cy="40" r="5" fill="var(--good)"/><text x="218" y="32" fill="var(--good)">SLERP(½): sobre o arco, |q| = 1</text>
+	<circle cx="210" cy="95.6" r="5" fill="var(--again)"/><text x="218" y="118" fill="var(--again)">LERP(½): na corda, |q| &lt; 1</text>
+	<path d="M 190 210 A 28 28 0 0 1 230 210" fill="none" stroke="var(--text)"/><text x="203" y="200" fill="var(--text)">θ</text>
+</svg>
+<figcaption>LERP anda pela corda (precisa renormalizar e não tem velocidade constante); SLERP anda pelo arco, com velocidade angular constante.</figcaption></figure>
+
+<p>Dois cuidados práticos acompanham a SLERP. Como <var>q</var> e −<var>q</var> representam a mesma rotação, se o produto escalar <var>q</var><sub>0</sub>·<var>q</var><sub>1</sub> for negativo troca-se <var>q</var><sub>1</sub> por −<var>q</var><sub>1</sub>, para seguir o caminho mais curto. E, quando θ é muito pequeno, sen θ se aproxima de zero e a fórmula fica instável; nesse caso usa-se LERP (normalizada), que ali é praticamente idêntica.</p>
+
+<h2 id="tempo">Animação independente da taxa de quadros</h2>
+
+<p>Uma animação é definida no tempo: um clipe tem uma duração em segundos e um número de quadros, o que fixa a sua taxa (quadros de animação por segundo). Já a aplicação renderiza a uma taxa que depende do hardware e da carga do momento: 60 quadros por segundo num computador, 30 num celular, 15 quando a cena pesa. Se a animação avançar <em>um quadro de animação por quadro renderizado</em>, sua duração passa a depender da máquina: rápida demais num hardware potente, lenta demais num fraco, e irregular quando a taxa oscila.</p>
+
+<p>A solução é atrelar a animação ao <em>tempo decorrido</em>, e não ao número de quadros renderizados. A cada quadro, mede-se o intervalo desde o quadro anterior, o <em>delta de tempo</em> Δ<var>t</var>, e avança-se o relógio da animação por ele: <var>tempo</var> ← <var>tempo</var> + Δ<var>t</var>. O quadro de animação correspondente é <var>quadro</var> = <var>tempo</var> × <var>taxa da animação</var>, em geral fracionário, e a pose é obtida interpolando os dois keyframes que o cercam. Num hardware rápido, vários quadros renderizados caem entre dois quadros de animação e mostram poses intermediárias interpoladas, deixando o movimento mais suave; num hardware lento, a cada quadro renderizado o relógio salta mais de um quadro de animação, e alguns quadros simplesmente nunca são exibidos, o chamado <em>frame skipping</em>. Em ambos os casos, a animação dura o mesmo tempo. É exatamente o que fazem os exemplos da aula: <code>clock.getDelta()</code> mede o Δ<var>t</var> em segundos e <code>mixer.update(delta)</code> avança a animação por ele; até a rotação das rodas do Porsche é incrementada por <code>delta</code>.</p>
+
+<p>Uma variante, usada sobretudo em física e lógica de jogo, é o <em>passo fixo</em>: acumula-se o tempo real decorrido e, enquanto o acumulador for maior que um passo de 1/<var>taxa</var> segundos, avança-se um passo e subtrai-se esse valor. Se o tempo acumulado for menor que um passo, a pose não muda; se for maior, avança-se ⌊acumulado × taxa⌋ passos de uma vez, o que é o frame skipping escrito explicitamente.</p>
+
+<h2 id="prova">Questão de prova: o emote de 3 segundos</h2>
+
+<div class="exam"><strong>Prova 2 de 2024 (<a href="prova2-2024.html#q3">ver a prova resolvida</a>), questão 3</strong>
+<p>"Considere um personagem 3D que executa uma animação de um emote, definida por um clip de 3 segundos de duração, com 60 frames, com keyframes nos frames 0, 15, 30, 45, 60. a) Em muitos sistemas de animação, a taxa de quadros pode variar dependendo do hardware. Como isso pode afetar a suavidade da animação? Qual a solução para garantir que a animação ocorra em 3 segundos (aproximadamente)? b) Caso a animação seja reproduzida em um sistema a uma taxa de 15 quadros por segundo, qual o processo que é realizado para a definição da posição do personagem após decorrido 1 segundo de tempo de renderização?"</p>
+<p>Numa versão da mesma questão, o modelo é um avatar em glTF importado num jogo WebGL, e o item b pergunta, supondo a solução do item a já implementada, qual o processo para determinar a posição do personagem após 1 segundo.</p></div>
+
+<p>O primeiro passo é extrair os números. São 60 quadros em 3 segundos, logo a animação tem 20 quadros por segundo e cada quadro dura 1/20 = 0,05 s. Os keyframes estão a cada 15 quadros, ou seja, a cada 15/20 = 0,75 s: nos instantes 0; 0,75; 1,5; 2,25 e 3,0 s. Todos os outros quadros são intermediários, calculados por interpolação.</p>
+
+<p>Para o item <strong>a</strong>: se a animação avançar um quadro por quadro renderizado, a 60 quadros por segundo ela duraria 1 s, a 30 duraria 2 s e a 15 duraria 4 s, e qualquer oscilação da taxa a deixaria aos trancos. A suavidade depende da relação entre as duas taxas: renderizando mais rápido que 20 quadros por segundo, há poses intermediárias interpoladas e o movimento fica suave; renderizando mais devagar, quadros de animação são pulados e o movimento fica mais "picado", embora correto. A solução é a animação baseada em tempo: medir o Δ<var>t</var> entre quadros, acumular o tempo da animação e calcular a pose a partir dele (<var>quadro</var> = <var>tempo</var> × 20), interpolando entre keyframes. No Three.js, é passar o <code>delta</code> do <code>Clock</code> para o <code>AnimationMixer</code>.</p>
+
+<p>Para o item <strong>b</strong>: a 15 quadros por segundo, cada quadro renderizado tem Δ<var>t</var> ≈ 1/15 ≈ 0,0667 s, que corresponde a 20/15 ≈ 1,33 quadro de animação. Os quadros exibidos são, aproximadamente, os quadros de animação 0; 1,33; 2,67; 4; 5,33; …, e 5 dos 20 quadros de animação de cada segundo nunca são mostrados (frame skipping). Depois de 15 quadros renderizados, o relógio da animação marca 15 × (1/15) = 1,0 s, que corresponde ao quadro 1,0 × 20 = 20. Esse quadro não é um keyframe: ele está entre o keyframe 15 (0,75 s) e o keyframe 30 (1,5 s). O parâmetro de interpolação é</p>
+
+<div class="eq"><var>t</var> = (20 − 15) / (30 − 15) = (1,0 − 0,75) / (1,5 − 0,75) = 1/3</div>
+
+<p>e a pose é calculada osso a osso: as translações e escalas por LERP, <var>p</var> = <var>p</var><sub>15</sub> + (1/3)(<var>p</var><sub>30</sub> − <var>p</var><sub>15</sub>), e as rotações por SLERP entre os quatérnios dos dois keyframes, <var>q</var> = SLERP(<var>q</var><sub>15</sub>, <var>q</var><sub>30</sub>, 1/3). As matrizes resultantes de cada osso, combinadas pela hierarquia e multiplicadas pelas matrizes de bind inversas, deformam a pele pelo skinning. Num modelo glTF, esse é exatamente o processo dos <em>samplers</em> de animação: o accessor de entrada (<em>input</em>) traz os instantes dos keyframes, o de saída (<em>output</em>) traz os valores, e a interpolação declarada (<code>LINEAR</code>, que usa SLERP para rotações, <code>STEP</code> ou <code>CUBICSPLINE</code>) diz como calcular o valor no instante pedido.</p>
+
+<figure class="fig wide"><div class="scroll">
+<svg viewBox="0 0 640 200" role="img" aria-label="Linha do tempo de 0 a 3 segundos com keyframes a cada 0,75 s; os quadros renderizados a 15 fps caem a cada 1,33 quadro de animação; em 1 segundo, o quadro 20 fica a um terço entre os keyframes 15 e 30" font-family="system-ui, sans-serif" font-size="12">
+	<line x1="30" y1="80" x2="610" y2="80" stroke="var(--text)" stroke-width="2"/>
+	<g fill="var(--accent)" stroke="var(--accent)">
+		<rect x="24" y="68" width="12" height="24" rx="2"/>
+		<rect x="169" y="68" width="12" height="24" rx="2"/>
+		<rect x="314" y="68" width="12" height="24" rx="2"/>
+		<rect x="459" y="68" width="12" height="24" rx="2"/>
+		<rect x="604" y="68" width="12" height="24" rx="2"/>
+	</g>
+	<g fill="var(--text)" text-anchor="middle">
+		<text x="30" y="56">K0</text><text x="175" y="56">K15</text><text x="320" y="56">K30</text><text x="465" y="56">K45</text><text x="610" y="56">K60</text>
+		<text x="30" y="112">0 s</text><text x="175" y="112">0,75 s</text><text x="320" y="112">1,5 s</text><text x="465" y="112">2,25 s</text><text x="610" y="112">3 s</text>
+	</g>
+	<g fill="var(--hard)">
+		<circle cx="30" cy="80" r="3.5"/><circle cx="42.9" cy="80" r="3.5"/><circle cx="55.8" cy="80" r="3.5"/><circle cx="68.7" cy="80" r="3.5"/><circle cx="81.6" cy="80" r="3.5"/>
+		<circle cx="94.4" cy="80" r="3.5"/><circle cx="107.3" cy="80" r="3.5"/><circle cx="120.2" cy="80" r="3.5"/><circle cx="133.1" cy="80" r="3.5"/><circle cx="146" cy="80" r="3.5"/>
+		<circle cx="158.9" cy="80" r="3.5"/><circle cx="171.8" cy="80" r="3.5"/><circle cx="184.7" cy="80" r="3.5"/><circle cx="197.6" cy="80" r="3.5"/><circle cx="210.4" cy="80" r="3.5"/>
+	</g>
+	<circle cx="223.3" cy="80" r="7" fill="var(--again)"/>
+	<line x1="223.3" y1="88" x2="223.3" y2="140" stroke="var(--again)"/>
+	<text x="223.3" y="156" text-anchor="middle" fill="var(--again)" font-weight="700">1 s → quadro 20</text>
+	<text x="223.3" y="172" text-anchor="middle" fill="var(--again)">t = (20 − 15)/(30 − 15) = 1/3 entre K15 e K30</text>
+	<rect x="380" y="130" width="12" height="12" fill="var(--accent)"/><text x="398" y="141" fill="var(--text)">keyframe (a cada 15 quadros)</text>
+	<circle cx="386" cy="160" r="4" fill="var(--hard)"/><text x="398" y="164" fill="var(--text)">quadro renderizado a 15 fps (≈1,33 quadro)</text>
+</svg>
+</div><figcaption>Em 1 segundo a 15 fps são renderizados 15 quadros; o relógio da animação chega a 1,0 s, isto é, ao quadro 20, a um terço do caminho entre os keyframes 15 e 30.</figcaption></figure>
+
+<p>Na resposta rascunhada em sala aparece também a ideia de calcular quantos quadros pular, multiplicando o Δ<var>t</var> pela taxa e arredondando. Ela descreve corretamente o frame skipping, mas arredondar para um quadro inteiro só é necessário quando não se interpola (como na animação por vértice quadro a quadro); com keyframes e interpolação, o quadro fracionário é usado diretamente, e a pose no instante exato é calculada.</p>
+
+<h2 id="three">Animação no Three.js: mixer, clip, action e crossfade</h2>
+
+<p>O exemplo <code>_animation.html</code> carrega o modelo <code>Soldier.glb</code> com o <code>GLTFLoader</code>, guardando <code>gltf.scene</code> e <code>gltf.animations</code>, que é a lista de clipes do arquivo (no soldado, "Idle", "Walk" e "Run", entre outros). Um <strong>AnimationClip</strong> é uma animação reutilizável, um conjunto de trilhas de keyframes (<code>KeyframeTrack</code>), cada uma com os instantes e os valores de uma propriedade de um nó: posição, rotação em quatérnio ou escala de um osso. Um <strong>AnimationMixer</strong> é o reprodutor de animações de um objeto específico; ele é criado para a malha (<code>new THREE.AnimationMixer(skinnedMesh)</code>) e é ele que se atualiza a cada quadro com o Δ<var>t</var>. Uma <strong>AnimationAction</strong>, criada por <code>mixer.clipAction(clip)</code>, controla a execução de um clipe naquele mixer: tocar, parar, pausar, repetir, mudar o peso e a velocidade.</p>
+
+<pre><code>const mixer  = new THREE.AnimationMixer(skinnedMesh);
+const clip   = THREE.AnimationClip.findByName(gltf.animations, 'Walk');
+const clipto = THREE.AnimationClip.findByName(gltf.animations, 'Run');
+const action = mixer.clipAction(clip), actionto = mixer.clipAction(clipto);
+action.crossFadeTo(actionto, 3, true);   // de andar para correr em 3 s
+action.play(); actionto.play();
+
+function render() {
+  mixer.update(clock.getDelta());       // animação baseada em tempo
+  renderer.render(scene, camera);
+}</code></pre>
+
+<p>O <code>crossFadeTo(outra, duração, warp)</code> faz a transição suave entre duas ações: ao longo da duração, o peso da primeira cai de 1 a 0 enquanto o da segunda sobe de 0 a 1, e a pose de cada osso é a mistura ponderada das duas; com <code>warp = true</code>, as velocidades também são ajustadas para que os ciclos (passos de caminhada e de corrida) fiquem sincronizados durante a transição. Por isso as duas ações precisam estar tocando. Por fim, o exemplo clona o modelo com <code>SkeletonUtils.clone</code>, e não com o <code>clone</code> comum: uma malha com skin referencia os ossos do seu esqueleto, e o clone comum faria a cópia continuar presa aos ossos do original, enquanto o <code>SkeletonUtils.clone</code> recria o esqueleto e religa a pele aos ossos novos, permitindo animar várias cópias de forma independente.</p>
+
+<nav class="chapter-nav"><a href="gltf.html">← Formatos e glTF</a><a href="cartoes.html">Revisar com cartões →</a></nav>
+</article>
+</main>
+</body>
+</html>

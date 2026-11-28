@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Revisão de Computação Gráfica para a Prova 2: sombras, modelagem, glTF e animação, com teoria e flash cards.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Revisão CG">
+<title>Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html">Provas</a>
+</nav></header>
+<main>
+	<h1>Revisão de Computação Gráfica</h1>
+	<p class="lede">Matéria da Prova 2: sombras em tempo real, modelagem geométrica, formatos de modelos (glTF) e animação. Leia a teoria e fixe com os cartões; os que você erra voltam logo, os que acerta vão ficando cada vez mais espaçados.</p>
+
+	<div id="login"></div>
+
+	<section id="dash" hidden>
+		<div class="panel">
+			<div class="row" style="justify-content:space-between">
+				<span class="small muted">Progresso de <b id="who"></b></span>
+				<button id="logout" class="btn link small" type="button">Trocar e-mail</button>
+			</div>
+			<div class="stats" id="stats"></div>
+			<a class="btn" href="cartoes.html" style="display:flex;justify-content:center;align-items:center;text-decoration:none">Estudar agora</a>
+		</div>
+		<h2>Cartões por assunto</h2>
+		<div class="grid" id="decks"></div>
+	</section>
+
+	<h2>Teoria</h2>
+	<div class="grid">
+		<a class="tile" href="sombras.html"><strong>1. Sombras em tempo real</strong><span>Shadow volumes, shadow mapping, bias, cascatas, PCF, VSM e a questão da lanterna.</span></a>
+		<a class="tile" href="modelagem.html"><strong>2. Modelagem geométrica</strong><span>Sólidos, voxels, octrees, BSP, malhas, LOD, CSG, B-rep e winged-edge.</span></a>
+		<a class="tile" href="gltf.html"><strong>3. Formatos e glTF</strong><span>Formatos nativos, de intercâmbio e de runtime, esquema do glTF e content pipeline.</span></a>
+		<a class="tile" href="animacao.html"><strong>4. Animação</strong><span>Keyframes, hierarquias, skinning, quatérnios, SLERP e animação baseada em tempo.</span></a>
+	</div>
+
+	<h2>Provas anteriores</h2>
+	<div class="grid">
+		<a class="tile" href="prova2-2024.html"><strong>Prova 2 · 2024</strong><span>Resolução comentada: a lanterna no shadow map e o emote de 3 segundos (com e sem glTF).</span></a>
+	</div>
+</main>
+<script type="module" src="js/home.js"></script>
+</body>
+</html>

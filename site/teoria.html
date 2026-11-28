@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<title>Teoria · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html" aria-current="page">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html">Provas</a>
+</nav></header>
+<main>
+	<h1>Teoria</h1>
+	<p class="lede">O conteúdo dos slides da segunda parte da disciplina, escrito como texto corrido, com as figuras originais e as duas questões da Prova 2 de 2024 resolvidas dentro dos capítulos.</p>
+	<div class="book">
+	<p>As provas do professor têm cobrado cada vez mais teoria: em vez de pedir uma definição, elas mostram uma situação (uma imagem renderizada, um clipe de animação, um trecho do código feito em aula) e pedem que você explique o porquê do comportamento e os passos para mudá-lo. Por isso os capítulos insistem nas causas, e não só nos nomes. O capítulo de sombras parte do <code>cubeshadow.html</code> da aula; o de animação, do <code>_animation.html</code>; o de glTF, do exemplo do Porsche.</p>
+	</div>
+	<div class="grid">
+		<a class="tile" href="sombras.html"><strong>1. Sombras em tempo real</strong><span>Umbra e penumbra, shadow volumes e stencil, shadow mapping em duas passadas, acne e bias, aliasing perspectivo, cascatas, PCF, VSM. Questão: a lanterna.</span></a>
+		<a class="tile" href="modelagem.html"><strong>2. Modelagem geométrica</strong><span>Paradigma dos universos, propriedades dos sólidos, decomposição (voxels, quadtree, octree, BSP), malhas e LOD, CSG, B-rep, winged-edge, non-manifold.</span></a>
+		<a class="tile" href="gltf.html"><strong>3. Formatos e glTF</strong><span>Formatos nativos, de intercâmbio e de runtime, objetivos e esquema do glTF, content pipeline e o carregamento no Three.js.</span></a>
+		<a class="tile" href="animacao.html"><strong>4. Animação</strong><span>Keyframes, morph targets, MD2, hierarquias, skinning, ângulos de Euler, quatérnios, LERP e SLERP, animação baseada em tempo. Questão: o emote de 3 segundos.</span></a>
+	</div>
+</main>
+</body>
+</html>

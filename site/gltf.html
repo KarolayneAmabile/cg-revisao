@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<title>Formatos e glTF · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html" aria-current="page">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html">Provas</a>
+</nav></header>
+<main>
+<article class="book">
+<p class="small muted" style="font-family:var(--sans);margin-bottom:4px">Capítulo 3</p>
+<h1>Formatos de modelos e glTF</h1>
+
+<nav class="toc panel"><strong>Neste capítulo</strong><ol>
+	<li><a href="#formatos">Formatos nativos, de intercâmbio e de runtime</a></li>
+	<li><a href="#motor">Motor, runtime e content pipeline</a></li>
+	<li><a href="#gltf">glTF: objetivos</a></li>
+	<li><a href="#esquema">O esquema do glTF</a></li>
+	<li><a href="#pipeline">O content pipeline em detalhe</a></li>
+	<li><a href="#threejs">glTF no Three.js: o exemplo do Porsche</a></li>
+</ol></nav>
+
+<h2 id="formatos">Formatos nativos, de intercâmbio e de runtime</h2>
+
+<p>Um modelo 3D passa por várias mãos até aparecer num jogo, e cada etapa pede um formato diferente. Os <em>formatos nativos</em> das ferramentas de modelagem, como o <code>.blend</code> do Blender, o <code>.ma</code>/<code>.mb</code> do Maya (ASCII e binário) e o <code>.lxo</code> do Modo, existem para salvar e reabrir o trabalho sem perder nenhuma informação. Às vezes há um SDK para lê-los, às vezes o formato é publicado, mas eles não são feitos para circular entre programas.</p>
+
+<p>Para levar um modelo de uma ferramenta para outra existem os <em>formatos de intercâmbio</em>. O COLLADA é um padrão aberto do Khronos, com bibliotecas abertas de leitura e escrita; o FBX é proprietário, da Autodesk, que fornece um SDK, e pode ser binário ou ASCII; o OBJ, originalmente da Wavefront, guarda apenas geometria, sem animações, peles (<em>skins</em>) ou física. Esses formatos miram as <em>ferramentas</em>, e não a GPU, o OpenGL ou o Direct3D. O COLLADA, por exemplo, é XML acompanhado de arquivos de imagem; usa um índice por atributo, e não por vértice; usa índices inteiros sem sinal; tem uma pilha de transformações por nó; admite polígonos e splines; descreve materiais por um "perfil comum" que não é um shader; não especifica o formato das imagens; e oferece muita flexibilidade e indireção em animações e skins. Tudo isso é ótimo para não perder informação entre ferramentas, mas torna esses arquivos verbosos e lentos de carregar: antes de chegar a uma API gráfica, eles precisam passar por muitas conversões.</p>
+
+<p>O que um motor quer em tempo de execução é um <em>formato de runtime</em>, otimizado para ser carregado e desenhado. A analogia dos slides é a de imagens: um <code>.bmp</code> está para o formato nativo assim como um <code>.jpg</code> está para o formato de runtime. A conversão de um para o outro não pertence ao jogo, e sim ao <em>content pipeline</em>, que roda fora dele.</p>
+
+<h2 id="motor">Motor, runtime e content pipeline</h2>
+
+<p>Um motor de jogos é mais do que o runtime. O <em>runtime</em> é o que é distribuído junto com o jogo (tipicamente em C++); o <em>editor</em> e o <em>pipeline</em> são ferramentas usadas por desenvolvedores e artistas e não vão para o jogador. Quando se diz "motor", muitas vezes se quer dizer só o runtime, mas metade do código está nas ferramentas: os slides citam o Unity, em 2013, com cerca de 500 mil linhas no runtime e outras 500 mil nas ferramentas, e o Frostbite, com 1,7 milhão no motor e pipeline e 1,1 milhão no editor. O <em>content pipeline</em> (ou <em>asset pipeline</em>) roda offline, às vezes como parte do processo de build, transformando o conteúdo dos artistas no formato de runtime.</p>
+
+<h2 id="gltf">glTF: objetivos</h2>
+
+<p>O glTF (<em>GL Transmission Format</em>) é um padrão aberto do Khronos que se apresenta como "o formato de runtime para WebGL, OpenGL ES e OpenGL": a ideia é ser, para cenas 3D, o que o JPEG é para imagens e o MP3 para áudio. Seus objetivos orientam todo o desenho do formato.</p>
+
+<p>O primeiro objetivo é ser <em>fácil e eficiente de renderizar</em>. A estrutura da cena é descrita em JSON, que é multiplataforma, compacto, legível, permite validação e se minifica e comprime bem. Já a geometria, as animações e as skins ficam em arquivos binários (<code>.bin</code>), ao contrário do COLLADA, que usa XML. Os dados binários são <em>little endian</em> e estão organizados de modo que os buffers e texturas da GPU possam ser criados diretamente a partir deles, sem nenhum processamento adicional além, talvez, de descompressão. O segundo objetivo é um <em>conjunto equilibrado de recursos</em>: o glTF tem mais que uma API gráfica (hierarquia de nós, animações, skins), mas menos que um formato de intercâmbio (não tem física nem várias representações de splines). É também <em>extensível</em>, com propriedades extras que mantêm compatibilidade futura. Os demais objetivos são ter <em>código, e não só especificação</em> (um content pipeline de conversão e o suporte no Three.js foram decisivos para a adoção), uma <em>comunidade</em> aberta e transparente, desenvolvida no GitHub, e mirar inicialmente o WebGL, onde os motores ainda estavam surgindo e não tinham formato próprio.</p>
+
+<p>Os slides são de 2013 e descrevem a versão 1.0. Na versão 2.0, a atual, os materiais passaram a ser descritos por um modelo PBR (metallic-roughness) em vez de shaders GLSL embutidos, e existe a variante <code>.glb</code>, que empacota o JSON, os binários e as texturas num único arquivo binário. É um <code>.glb</code>, por exemplo, o soldado do exemplo de animação da aula.</p>
+
+<h2 id="esquema">O esquema do glTF</h2>
+
+<p>A melhor forma de entender o glTF é percorrer o esquema de baixo para cima, começando pelos dados brutos. Um <strong>buffer</strong> é um bloco binário, um <code>.bin</code>, que pode misturar geometria, animação e skins. Uma <strong>bufferView</strong> é um trecho de um buffer, com informação de destino (<code>ARRAY_BUFFER</code> para vértices, <code>ELEMENT_ARRAY_BUFFER</code> para índices, ou dados de animação e skin); ela corresponde, mais ou menos, a um <code>glBufferData</code>. Um <strong>accessor</strong> é um trecho de uma bufferView com tipo, por exemplo "vetores de 3 floats", e corresponde a um <code>glVertexAttribPointer</code>: uma bufferView pode conter todos os vértices do arquivo, enquanto cada accessor aponta um atributo de uma malha. Uma <strong>mesh</strong> é composta de primitivas, cada uma correspondendo a um <code>glDrawElements</code>, com seus atributos (posição, normal, coordenada de textura) apontando para accessors. Um <strong>node</strong> tem uma ou mais meshes, uma transformação e filhos, formando a hierarquia; uma <strong>scene</strong> lista os nós raiz. Nós também podem carregar câmeras e luzes.</p>
+
+<p>Do lado da aparência, uma <strong>image</strong> é um arquivo de imagem; um <strong>sampler</strong> guarda os modos de filtragem e de repetição (pense em <code>glTexParameter</code>); uma <strong>texture</strong> junta uma imagem e um sampler (pense em <code>glTexImage2D</code>). Na versão 1.0, um <strong>shader</strong> é o código GLSL; um <strong>program</strong> corresponde a compilar e ligar shaders (<code>glCompileShader</code>, <code>glLinkProgram</code>); uma <strong>technique</strong> reúne as entradas (atributos e uniforms), o programa e o estado de renderização; e um <strong>material</strong> é uma instância de uma technique, que sobrescreve parâmetros. Uma <strong>animation</strong> lê keyframes de accessors e tem como alvo transformações de nós, parâmetros de materiais, câmeras ou luzes. Uma <strong>skin</strong> lê as matrizes de bind inversas de um accessor e referencia os nós que são as juntas do esqueleto; o nó da malha, por sua vez, referencia a skin.</p>
+
+<figure class="fig wide"><div class="scroll">
+<svg viewBox="0 0 640 380" role="img" aria-label="Esquema do glTF: scene contém nodes; node referencia mesh, camera e skin; mesh usa accessors e material; accessor aponta bufferView que aponta buffer; material usa texture, que usa image e sampler; animation e skin leem accessors" font-family="system-ui, sans-serif" font-size="13">
+	<defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+	<g stroke="var(--muted)" stroke-width="1.4" fill="none" marker-end="url(#a2)">
+		<line x1="320" y1="44" x2="320" y2="74"/>
+		<line x1="300" y1="100" x2="180" y2="146"/>
+		<line x1="320" y1="104" x2="320" y2="146"/>
+		<line x1="345" y1="100" x2="470" y2="146"/>
+		<line x1="290" y1="88" x2="120" y2="88"/>
+		<line x1="300" y1="172" x2="210" y2="210"/>
+		<line x1="345" y1="172" x2="440" y2="210"/>
+		<line x1="460" y1="172" x2="240" y2="214"/>
+		<line x1="560" y1="88" x2="250" y2="212"/>
+		<line x1="180" y1="240" x2="180" y2="270"/>
+		<line x1="180" y1="296" x2="180" y2="326"/>
+		<line x1="440" y1="240" x2="440" y2="270"/>
+		<line x1="420" y1="296" x2="380" y2="326"/>
+		<line x1="460" y1="296" x2="510" y2="326"/>
+	</g>
+	<g font-weight="600" text-anchor="middle">
+		<rect x="270" y="18" width="100" height="26" rx="6" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="320" y="36" fill="var(--text)">scene</text>
+		<rect x="270" y="76" width="100" height="26" rx="6" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="320" y="94" fill="var(--text)">node</text>
+		<rect x="40" y="76" width="80" height="26" rx="6" fill="var(--surface-2)" stroke="var(--border)"/><text x="80" y="94" fill="var(--text)">camera</text>
+		<rect x="520" y="76" width="100" height="26" rx="6" fill="var(--surface-2)" stroke="var(--hard)"/><text x="570" y="94" fill="var(--text)">animation</text>
+		<rect x="130" y="148" width="100" height="26" rx="6" fill="var(--surface-2)" stroke="var(--hard)"/><text x="180" y="166" fill="var(--text)">skin</text>
+		<rect x="270" y="148" width="100" height="26" rx="6" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="320" y="166" fill="var(--text)">mesh</text>
+		<rect x="420" y="148" width="100" height="26" rx="6" fill="var(--surface-2)" stroke="var(--border)"/><text x="470" y="166" fill="var(--text)">(filhos)</text>
+		<rect x="130" y="214" width="100" height="26" rx="6" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="180" y="232" fill="var(--text)">accessor</text>
+		<rect x="390" y="214" width="100" height="26" rx="6" fill="var(--surface-2)" stroke="var(--good)"/><text x="440" y="232" fill="var(--text)">material</text>
+		<rect x="130" y="272" width="100" height="26" rx="6" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="180" y="290" fill="var(--text)">bufferView</text>
+		<rect x="390" y="272" width="100" height="26" rx="6" fill="var(--surface-2)" stroke="var(--good)"/><text x="440" y="290" fill="var(--text)">texture</text>
+		<rect x="130" y="328" width="100" height="26" rx="6" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="180" y="346" fill="var(--text)">buffer (.bin)</text>
+		<rect x="330" y="328" width="90" height="26" rx="6" fill="var(--surface-2)" stroke="var(--good)"/><text x="375" y="346" fill="var(--text)">image</text>
+		<rect x="460" y="328" width="100" height="26" rx="6" fill="var(--surface-2)" stroke="var(--good)"/><text x="510" y="346" fill="var(--text)">sampler</text>
+	</g>
+	<text x="20" y="372" font-size="11" fill="var(--muted)">azul: geometria · verde: aparência · laranja: animação e skin (leem keyframes e matrizes de accessors)</text>
+</svg>
+</div><figcaption>O esquema do glTF, simplificado (versão 2.0, sem technique/program/shader da 1.0). As setas indicam "referencia".</figcaption></figure>
+
+<p>A cadeia accessor → bufferView → buffer é o coração do formato. Ela permite que um único arquivo binário seja enviado à GPU de uma vez e que cada atributo seja apenas uma "janela" sobre ele, com deslocamento, passo (<em>stride</em>) e tipo, exatamente como o OpenGL espera receber. É por isso que se diz que o glTF é feito para a GPU, enquanto os formatos de intercâmbio são feitos para as ferramentas.</p>
+
+<h2 id="pipeline">O content pipeline em detalhe</h2>
+
+<p>O content pipeline otimiza e empacota o conteúdo para o motor, e normalmente não é todo escrito à mão: combina ferramentas de terceiros para compressão de texturas, compressão de malhas, otimização para o cache de vértices e assim por diante. Seu primeiro trabalho é <em>limpar redundâncias</em> criadas pelos artistas e exportadores: remover nós, malhas e materiais não usados; remover vértices não usados e duplicados; remover materiais duplicados; e combinar primitivas que têm o mesmo material e o mesmo formato de vértice. Os slides contam o caso de um modelo do SketchUp exportado com uma primitiva por triângulo, o que resulta em uma chamada de desenho por triângulo.</p>
+
+<p>Na geometria, o pipeline faz a <em>triangulação</em>, convertendo polígonos (por exemplo, com o algoritmo de <em>ear clipping</em>), superfícies de ordem superior, strips e fans em triângulos simples. Faz a <em>desindexação</em>: o COLLADA usa um índice por atributo, mas o <code>glDrawElements</code> exige um único índice por vértice, que vale para todos os atributos ao mesmo tempo. Na face de uma caixa, dois triângulos com uma única normal compartilhada passam a precisar de quatro cópias da normal, uma por vértice. A desindexação reduz os dados de índice, mas pode aumentar os de vértice; se a maioria dos atributos não for compartilhada, o total pode até diminuir. O pipeline também <em>achata a hierarquia de nós</em>, juntando meshes de nós que compartilham material num só buffer, já transformado para o mesmo sistema de coordenadas; isso aumenta o tamanho dos lotes e reduz o número de chamadas de desenho. Um nó que é alvo de animação pode ter sua subárvore combinada, mas não pode ser combinado com o pai. <em>Divide meshes</em> grandes para que os índices caibam em <code>unsigned short</code> (até 64K vértices), duplicando alguns vértices, já que WebGL 1 e OpenGL ES 2 sem extensão não aceitam índices de 32 bits. <em>Comprime</em> a geometria com algoritmos dedicados como o Open3DGC, pré-compacta com gzip para a web e aplica truques simples: minificar o JSON, omitir valores padrão (como a matriz identidade), usar escala uniforme em vez de não uniforme, matrizes 4×3 em vez de 4×4, e guardar só três componentes dos quatérnios, já que são normalizados e o quarto pode ser recalculado. Gera <em>níveis de detalhe</em> (o algoritmo mais popular é o QEM, <em>quadric error metrics</em>), embora muitos jogos não usem LOD geométrico nos personagens e prefiram gerar modelos diferentes por plataforma. E cuida de detalhes como padronizar o eixo "para cima" (y ou z?), reordenar os vértices para os caches antes e depois do vertex shader e decidir se os atributos ficam intercalados.</p>
+
+<figure class="fig"><img src="img/gl-lod.webp" alt="Coelho com 3086, 52375 e 69541 triângulos" loading="lazy"><figcaption>Níveis de detalhe gerados pelo pipeline.</figcaption></figure>
+
+<p>Para animações e skins, o pipeline <em>reamostra os keyframes</em> (15 quadros por segundo podem bastar em vez de 30 ou 60, as amostras não precisam ser uniformes e podem ser removidas em trechos lineares, e um canal que nunca muda, como a escala, não precisa ser guardado), comprime os dados como faz com a geometria, <em>limita o número de juntas que afetam cada vértice</em> (duas juntas bastam para um cotovelo, três pesos para um quadril, e jogos raramente usam mais de quatro) e divide malhas para que as matrizes de juntas caibam num array de uniforms.</p>
+
+<p>Nas texturas, cria <em>atlas</em>, que juntam várias texturas numa só, aumentando o tamanho dos lotes (objetos com o mesmo atlas podem compartilhar material) e reduzindo o número de arquivos; o empacotamento ótimo de um atlas é um problema NP-difícil, e é preciso cuidado com o mipmapping, para que texturas vizinhas não vazem umas nas outras. Gera os <em>mipmaps</em> offline, com qualidade maior que o <code>glGenerateMipmap</code>, ao custo de aumentar a textura em 1/3; além da qualidade visual, mipmaps ajudam o cache da GPU, porque a amostragem num nível adequado tem melhor coerência espacial. E <em>converte e comprime imagens</em>: o formato de modelagem deve ser sem perdas, mas o de runtime pode ter perdas, com formatos como DXT/S3TC, que descomprimem em hardware, ou ETC2, obrigatório no OpenGL ES 3.0 e de qualidade maior que o DXT na mesma taxa. Por fim, nos shaders, gera GLSL a partir dos materiais de perfil comum e os otimiza (combinando uniforms, trocando por constantes os que não são animados) e, se quiser, os minifica.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/gl-atlas.webp" alt="Modelo de dragão e seu atlas de textura" loading="lazy">
+	<img src="img/gl-mip.webp" alt="Pirâmide de mipmaps de uma textura de pedras" loading="lazy">
+</div><figcaption>Atlas de textura (esquerda) e pirâmide de mipmaps (direita).</figcaption></figure>
+
+<p>Boa parte desse trabalho é paralelizável: modelos diferentes podem ser convertidos em paralelo, polígonos triangulados em paralelo, meshes desindexadas em paralelo, imagens comprimidas em paralelo, e shaders otimizados enquanto as imagens são convertidas. O rest3d leva o pipeline para a nuvem, devolvendo uma versão do glTF específica para quem pede, por exemplo, uma para celular e outra para desktop. A lição final dos slides resume a filosofia do glTF: manter o runtime simples e empurrar o trabalho para o content pipeline.</p>
+
+<h2 id="threejs">glTF no Three.js: o exemplo do Porsche</h2>
+
+<p>No exemplo <code>_ModelosGLTF.html</code> da aula, o modelo de um Porsche em glTF é carregado com o <code>GLTFLoader</code> do Three.js. O carregamento é assíncrono: o callback recebe um objeto <code>gltf</code>, cuja propriedade <code>gltf.scene</code> é a hierarquia de nós já convertida em objetos do Three.js, pronta para ser adicionada à cena. O exemplo percorre essa hierarquia com <code>traverse</code> e, para cada nó que é uma malha (<code>o.isMesh</code>), troca o material por um <code>MeshPhongMaterial</code>, copiando as propriedades do material original. Para animar as rodas, ele pede ao <em>parser</em> as dependências do tipo <code>mesh</code> (<code>gltf.parser.getDependencies('mesh')</code>), que devolve as malhas na ordem em que aparecem no arquivo, e guarda as de índice 62 e 63, a roda e o pneu. A cada quadro, essas duas malhas são giradas em torno do eixo X por um ângulo que cresce com o tempo decorrido (<code>clock.getDelta()</code>), que é o assunto do próximo capítulo. O fundo e o mapa de ambiente vêm de uma imagem HDR equiretangular carregada com o <code>RGBELoader</code>, que o Three.js usa como <code>scene.environment</code> para os reflexos.</p>
+
+<pre><code>loader.load('scene.gltf', gltf =&gt; {
+  gltf.parser.getDependencies('mesh').then(mesh =&gt; { roda = mesh[62]; pneu = mesh[63]; });
+  gltf.scene.traverse(o =&gt; { if (o.isMesh) { /* troca o material */ } });
+  scene.add(gltf.scene);
+});</code></pre>
+
+<nav class="chapter-nav"><a href="modelagem.html">← Modelagem</a><a href="animacao.html">Animação →</a></nav>
+</article>
+</main>
+</body>
+</html>

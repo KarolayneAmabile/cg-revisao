@@ -1,0 +1,14 @@
+# material da disciplina e provas: usados para escrever o conteúdo, não vão para o repositório
+material-teorico/
+prova-1/
+prova-2/
+cg/
+# progresso salvo ao rodar localmente
+data/
+node_modules/
+.env
+*.log
+.DS_Store
+material-teorico
+prova-1
+prova-2
