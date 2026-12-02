@@ -258,6 +258,32 @@ input[type='email'], select {
 }
 .exam p { text-align: left; }
 
+/* exemplo resolvido (contas passo a passo) */
+.ex {
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	padding: 12px 16px 2px;
+	margin: 1.4em 0;
+	background: var(--surface);
+}
+.ex > strong:first-child {
+	font-family: var(--sans);
+	font-size: 0.8rem;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--muted);
+	display: block;
+	margin-bottom: 6px;
+}
+.ex p { text-align: left; }
+
+/* tabelas comparativas: rolam de lado no celular */
+.tbl { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 1.2em 0 1.6em; }
+.tbl table { border-collapse: collapse; font-family: var(--sans); font-size: 0.86rem; line-height: 1.4; min-width: 560px; width: 100%; }
+.tbl th, .tbl td { border-bottom: 1px solid var(--border); padding: 7px 8px; text-align: left; vertical-align: top; }
+.tbl th { font-weight: 700; }
+.tbl caption { caption-side: bottom; color: var(--muted); font-size: 0.82rem; text-align: left; padding-top: 6px; }
+
 .toc { font-family: var(--sans); font-size: 0.95rem; }
 .toc ol { padding-left: 1.2em; margin: 6px 0; }
 .toc li { margin: 4px 0; }
@@ -302,6 +328,8 @@ input[type='email'], select {
 .card .front { font-size: 1.18rem; line-height: 1.5; font-weight: 600; }
 .card hr { border: 0; border-top: 1px solid var(--border); margin: 18px 0; width: 100%; }
 .card .back { font-family: var(--serif); font-size: 1.08rem; line-height: 1.6; }
+.card .front img, .card .back img { display: block; max-width: 100%; height: auto; max-height: 46vh; margin: 12px auto 0; border-radius: 8px; background: #fff; object-fit: contain; }
+.card .front .sub { display: block; font-weight: 500; font-size: 1rem; margin-top: 8px; }
 .card .back p { margin: 0 0 0.8em; }
 .card .hint { margin-top: auto; padding-top: 16px; color: var(--muted); font-size: 0.85rem; text-align: center; }
 

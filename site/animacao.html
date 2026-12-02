@@ -28,6 +28,7 @@
 	<li><a href="#keyframes">Animação por keyframes e interpolação</a></li>
 	<li><a href="#vertice">Animação por vértice: morph targets e MD2</a></li>
 	<li><a href="#hierarquia">Hierarquias de frames: o tanque</a></li>
+	<li><a href="#rigging">Rigging: ossos, FK e IK, weight painting</a></li>
 	<li><a href="#skinning">Skinning: esqueleto e pele</a></li>
 	<li><a href="#euler">Ângulos de Euler e gimbal lock</a></li>
 	<li><a href="#quaternios">Quatérnios, LERP e SLERP</a></li>
@@ -54,6 +55,10 @@
 
 <p>e <var>t</var> se obtém do tempo: se o keyframe <var>k</var> está no instante <var>t</var><sub>k</sub> e o seguinte em <var>t</var><sub>k+1</sub>, então <var>t</var> = (<var>tempo</var> − <var>t</var><sub>k</sub>) / (<var>t</var><sub>k+1</sub> − <var>t</var><sub>k</sub>). Essa fórmula funciona bem para posições e escalas; para rotações, como veremos, ela tem problemas, e é aí que entram os quatérnios.</p>
 
+<p>Interpolar linearmente no tempo, porém, dá velocidade constante, um movimento mecânico que começa e para de forma abrupta. Os animadores usam <em>curvas de ritmo</em> (<em>slow in / slow out</em>, ou <em>ease in / ease out</em>): antes de interpolar, o parâmetro <var>t</var> passa por uma curva como <var>s</var>(<var>t</var>) = 3<var>t</var>² − 2<var>t</var>³ (a <em>smoothstep</em>), que começa e termina com velocidade zero. Um objeto que vai de <var>x</var> = 0 a 10 em quatro intervalos iguais passa por 0; 2,5; 5; 7,5; 10 com interpolação linear, e por 0; 1,56; 5; 8,44; 10 com a suavização: passos pequenos no início e no fim, grandes no meio. Em ferramentas como o Blender, essas curvas (normalmente de Bézier) também guiam trajetórias, como a elipse de um cometa ou o quicar decrescente de uma bola.</p>
+
+<figure class="fig"><img src="img/ap-slowinout.webp" alt="Gráfico da fração do movimento pelo tempo: reta linear e curva em S do slow in/slow out" loading="lazy" style="max-width:460px"><figcaption>Interpolação linear (velocidade constante) e com slow in/slow out (acelera no início, desacelera no fim).</figcaption></figure>
+
 <h2 id="vertice">Animação por vértice: morph targets e MD2</h2>
 
 <p>A forma mais direta de animar uma malha é guardar, em cada keyframe, a posição de todos os seus vértices: é a <em>animação por vértice</em> (<em>per-vertex animation</em>). Uma variante são os <em>morph targets</em> (ou <em>blend shapes</em>): poses pré-definidas dos vértices que, em tempo de execução, são interpoladas e combinadas. São ótimos para animação facial, em que cada expressão (sorriso, piscada, boca aberta) é um alvo, mas exigem um número enorme de alvos para movimentos ricos.</p>
@@ -63,6 +68,10 @@
 <p>O formato MD2, criado pela id Software para o Quake 2, é o exemplo clássico de animação por vértice. É fácil de ler e animar, é suportado por muitas ferramentas gratuitas e há muitos modelos disponíveis. Mas é antigo, armazena os keyframes de forma ineficiente, não é bom para animações realistas e dá muito trabalho aos artistas. O arquivo tem um cabeçalho (<code>MD2Header</code>) com o identificador, a versão, as dimensões da skin, o número de skins, vértices, coordenadas de textura, triângulos, comandos GL e quadros, e os deslocamentos (<em>offsets</em>) de cada bloco no arquivo; seguem-se os blocos de skins, coordenadas de textura, triângulos (com índices de vértice e de coordenada de textura), comandos GL e keyframes. Cada keyframe guarda uma escala e uma translação, um nome e a posição de <em>todos</em> os vértices, cada coordenada comprimida num <code>unsigned char</code> que a escala e a translação reconstroem. As posições entre quadros são obtidas por interpolação linear, com um parâmetro de 0,0 a 1,0 de um keyframe ao próximo, controlado pelas variáveis de quadro inicial, final, atual e seguinte.</p>
 
 <p>Para resultados melhores, mais eficientes e mais realistas, há alternativas: hierarquias de frames, hierarquias de ossos (juntas), skinning e quatérnios. São os assuntos das próximas seções.</p>
+
+<div class="exam"><strong>Prova 2 de 2025 (<a href="prova2-2025.html#q1">ver a prova resolvida</a>)</strong>
+<p>A questão 1 pede a interpolação dentro de um clipe MD2, a transição suave de correr para andar (as duas animações tocando, misturadas por um peso que vai de 0 a 1, com os passos sincronizados) e o que muda com skinning (interpolar rotações das juntas em vez de vértices).</p>
+</div>
 
 <h2 id="hierarquia">Hierarquias de frames: o tanque</h2>
 
@@ -77,6 +86,19 @@
 <div class="eq"><var>M</var><sub>canhão, mundo</sub> = <var>M</var><sub>casco</sub> · <var>M</var><sub>torre</sub> · <var>M</var><sub>canhão</sub></div>
 
 <p>A ordem importa: a matriz local do canhão (sua elevação em torno do eixo da articulação) é aplicada primeiro, depois a da torre (seu giro sobre o casco), depois a do casco (posição e orientação no mundo). Girar a torre, portanto, gira também o canhão, mas elevar o canhão não mexe na torre. No exemplo do Porsche, girar apenas as malhas da roda e do pneu, sem mexer no carro, é exatamente esse tipo de transformação local.</p>
+
+<h2 id="rigging">Rigging: ossos, FK e IK, weight painting</h2>
+
+<p>Antes de animar um personagem, alguém precisa montar o seu <em>rig</em>: o conjunto de ossos, controles e restrições que o animador manipula, como os fios de uma marionete. Um <em>osso</em> é a menor parte dessa estrutura; tem uma raiz (<em>head</em>), que funciona como pivô de rotação, um corpo, que só indica direção e comprimento, e uma ponta (<em>tail</em>). Ossos não têm superfície nem material e não aparecem na imagem final; existem só para deformar a malha e para controlar outros ossos. Ligados uns aos outros, formam uma hierarquia de <em>parenting</em> igual à do tanque: o pai influencia o filho, nunca o contrário, e a ponta do pai é o eixo de rotação do filho. No braço, ombro &gt; braço &gt; antebraço &gt; mão: girar o ombro move tudo até a mão, girar a mão não move nada acima dela, e ossos irmãos, como os dedos, não se influenciam.</p>
+
+<p>Há duas formas de posar essa cadeia. Na <em>cinemática direta</em> (FK), o animador gira as juntas na ordem da hierarquia e a posição da mão é consequência: para dois ossos de comprimentos <var>L</var><sub>1</sub> e <var>L</var><sub>2</sub>, <var>x</var> = <var>L</var><sub>1</sub> cos θ<sub>1</sub> + <var>L</var><sub>2</sub> cos(θ<sub>1</sub> + θ<sub>2</sub>) e <var>y</var> = <var>L</var><sub>1</sub> sen θ<sub>1</sub> + <var>L</var><sub>2</sub> sen(θ<sub>1</sub> + θ<sub>2</sub>). Na <em>cinemática inversa</em> (IK), o animador posiciona a mão (o alvo) e o sistema calcula os ângulos; para dois ossos, a lei dos cossenos dá cos θ<sub>2</sub> = (<var>x</var>² + <var>y</var>² − <var>L</var><sub>1</sub>² − <var>L</var><sub>2</sub>²)/(2<var>L</var><sub>1</sub><var>L</var><sub>2</sub>), com duas soluções (cotovelo para cima ou para baixo), e nenhuma se o alvo estiver além de <var>L</var><sub>1</sub> + <var>L</var><sub>2</sub>. Com <var>L</var><sub>1</sub> = <var>L</var><sub>2</sub> = 1, θ<sub>1</sub> = 30° e θ<sub>2</sub> = 45°, a FK leva a mão a (1,125; 1,466), e a IK aplicada a esse alvo recupera θ<sub>2</sub> = 45° e θ<sub>1</sub> = 30°. A IK é o natural para pés que precisam ficar presos ao chão e mãos que seguram objetos.</p>
+
+<p>Para o rig deformar a malha, a malha vira filha do esqueleto e é dividida em <em>grupos de vértices</em>, cada um ligado ao osso de mesmo nome. Feito só isso, a influência é "mecânica": cada grupo segue o seu osso como um tubo de metal dobrado, e a malha vinca na articulação. O <em>weight painting</em> resolve: pinta-se sobre a malha, com pincéis, o peso de cada osso em cada vértice, de 0% (azul) a 100% (vermelho), de modo que perto da junta os vértices sejam influenciados parcialmente pelos dois ossos e a dobra fique suave. Esses pesos são exatamente os <var>w</var><sub>j</sub> do skinning, a seguir, e permitem um rig simples, com poucos ossos, sem precisar de geometria extra.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/ap-vertex-groups.webp" alt="Tubo dobrando em duas articulações com grupos de vértices ligados a cada osso" loading="lazy">
+	<img src="img/ap-weightpaint.webp" alt="Tubo dobrado sem weight painting e com weight painting, e o mapa de pesos em cores de azul a vermelho" loading="lazy">
+</div><figcaption>Grupos de vértices ligados aos ossos (esquerda). Sem weight painting a dobra vinca (A); com ele, a deformação se espalha suavemente (B), com pesos de 0% (azul) a 100% (vermelho).</figcaption></figure>
 
 <h2 id="skinning">Skinning: esqueleto e pele</h2>
 
@@ -95,11 +117,23 @@
 
 <p>Note que, na bind pose, <var>M</var><sub>j</sub> = <var>B</var><sub>j</sub>, o produto vira a identidade e o vértice fica onde estava, como deveria. O algoritmo típico, portanto, tem três passos: transformar as posições dos vértices do espaço do objeto (espaço da pele) para o espaço do osso, usando as IBMs; aplicar a animação por keyframes daquele quadro, que transforma as posições de volta para o espaço da pele, agora na pose animada; e renderizar o modelo. Os dados necessários para definir a relação entre o esqueleto e a pele, extraídos do modelador quando se carrega a animação, são o número de vértices, o número de juntas, os pesos de cada vértice, os índices das juntas que influenciam cada vértice e as matrizes inversas. No glTF, por exemplo, os vértices trazem os atributos <code>JOINTS_0</code> e <code>WEIGHTS_0</code>, com até quatro juntas e pesos por vértice, e a <code>skin</code> traz a lista de juntas e o accessor com as matrizes de bind inversas.</p>
 
-<p>A desvantagem citada nos slides é que o skinning não reproduz movimento muscular realista, como um personagem flexionando o bíceps. Historicamente isso pesou mais no cinema que nos jogos, mas os jogos começaram a usar <em>controladores musculares</em>, presos aos ossos, que imitam o movimento dos músculos. (Como complemento: a soma ponderada de matrizes também faz a malha perder volume em torções e dobras fortes, o efeito conhecido como "embrulho de bala".)</p>
+<p>A desvantagem citada nos slides é que o skinning não reproduz movimento muscular realista, como um personagem flexionando o bíceps. Historicamente isso pesou mais no cinema que nos jogos, mas os jogos começaram a usar <em>controladores musculares</em>, presos aos ossos, que imitam o movimento dos músculos. </p>
+
+<div class="ex"><strong>Exemplo resolvido: skinning de um vértice do cotovelo</strong>
+<p>Um braço 2D tem o ombro (junta 0) na origem e o cotovelo (junta 1) em (2, 0), sem rotação na bind pose: <var>B</var><sub>0</sub> = <var>I</var> e <var>B</var><sub>1</sub> = <var>T</var>(2, 0), com IBMs <var>I</var> e <var>T</var>(−2, 0). Na pose animada, o ombro fica parado e o antebraço dobra 90°: <var>M</var><sub>1</sub> = <var>T</var>(2, 0)<var>R</var>(90°). Para o vértice <var>v</var> = (2,5; 0,2), com pesos 0,3 (braço) e 0,7 (antebraço): pelo osso 0, ele fica em (2,5; 0,2); pelo osso 1, a IBM o leva a (0,5; 0,2) no espaço do cotovelo, a rotação a (−0,2; 0,5) e a translação a (1,8; 0,5). A mistura dá (0,3·2,5 + 0,7·1,8; 0,3·0,2 + 0,7·0,5) = (2,01; 0,41), 70% do caminho entre as duas posições, o que suaviza a dobra. Misturar antes as matrizes (<var>K</var> = 0,3<var>I</var> + 0,7<var>K</var><sub>1</sub>) dá o mesmo ponto.</p>
+</div>
+
+<figure class="fig"><img src="img/ap-lbs.webp" alt="Gráfico 2D com o ombro, o cotovelo, o vértice v, sua posição presa ao antebraço K1v e a posição final do LBS" loading="lazy" style="max-width:460px"><figcaption>O vértice <var>v</var>, sua posição se estivesse preso só ao antebraço (<var>K</var><sub>1</sub><var>v</var>) e a posição final pelo LBS.</figcaption></figure>
+
+<p>Essa soma ponderada de matrizes, chamada <em>linear blend skinning</em> (LBS), tem um defeito geométrico: a média de duas matrizes de rotação não é uma rotação, ela encolhe. Se dois ossos com pesos iguais diferem por uma torção θ em torno do eixo do membro, um vértice a distância <var>r</var> do eixo vai parar a <var>r</var> cos(θ/2). Com θ = 90°, o raio cai para 0,707<var>r</var>; com θ = 180°, para zero, e todo o anel de vértices do pulso colapsa num ponto: é o efeito <em>candy wrapper</em> ("embrulho de bala"). Nas flexões fortes, de cotovelo e joelho, o lado de dentro da dobra também perde volume. A correção mais usada é o <em>dual quaternion skinning</em> (DQS, Kavan et al., 2008): em vez de misturar matrizes, mistura-se cada transformação rígida representada como um quatérnio dual unitário e normaliza-se o resultado, que volta a ser uma rotação mais uma translação, sem colapso. Os cuidados são os mesmos da SLERP (trocar o sinal dos quatérnios que apontam para o hemisfério oposto antes de somar); o DQS não suporta escala diretamente e pode inchar levemente nas flexões, com custo pouco maior que o do LBS.</p>
+
+<figure class="fig"><img src="img/ap-lbs-dqs.webp" alt="Gráfico do raio relativo pela torção: LBS cai de 1 até 0 em 180 graus, DQS fica constante em 1" loading="lazy" style="max-width:460px"><figcaption>Perda de volume do LBS em função da torção entre dois ossos de mesmo peso; o DQS preserva o raio.</figcaption></figure>
 
 <h2 id="euler">Ângulos de Euler e gimbal lock</h2>
 
 <p>Os ossos são posicionados e girados, e a forma mais intuitiva de descrever uma rotação são os <em>ângulos de Euler</em>: arfagem (<em>pitch</em>), guinada (<em>yaw</em>) e rolagem (<em>roll</em>), rotações sucessivas em torno de três eixos. Para animar, porém, precisamos interpolar as transformações dos ossos entre keyframes, e interpolar ângulos de Euler é problemático. Interpolar cada ângulo separadamente pode produzir resultados incorretos, com caminhos tortos e velocidade irregular, e há o <em>gimbal lock</em>: quando a rotação do meio atinge 90°, o primeiro e o terceiro eixos se alinham, e duas das três rotações passam a girar em torno do mesmo eixo. Perde-se um grau de liberdade, e certas orientações vizinhas só podem ser alcançadas com saltos bruscos nos ângulos.</p>
+
+<figure class="fig"><img src="img/ap-gimbal.webp" alt="Cardã com três anéis: eixos independentes e, depois de girar o anel do meio 90 graus, dois anéis coplanares" loading="lazy" style="max-width:460px"><figcaption>Gimbal lock num cardã: com o anel do meio girado 90°, os anéis externo e interno passam a girar em torno do mesmo eixo.</figcaption></figure>
 
 <h2 id="quaternios">Quatérnios, LERP e SLERP</h2>
 
@@ -143,6 +177,15 @@
 <figcaption>LERP anda pela corda (precisa renormalizar e não tem velocidade constante); SLERP anda pelo arco, com velocidade angular constante.</figcaption></figure>
 
 <p>Dois cuidados práticos acompanham a SLERP. Como <var>q</var> e −<var>q</var> representam a mesma rotação, se o produto escalar <var>q</var><sub>0</sub>·<var>q</var><sub>1</sub> for negativo troca-se <var>q</var><sub>1</sub> por −<var>q</var><sub>1</sub>, para seguir o caminho mais curto. E, quando θ é muito pequeno, sen θ se aproxima de zero e a fórmula fica instável; nesse caso usa-se LERP (normalizada), que ali é praticamente idêntica.</p>
+
+<p>O primeiro cuidado não é detalhe: se um exportador entregar −<var>q</var><sub>1</sub> no lugar de <var>q</var><sub>1</sub> para uma rotação de 90° em <var>z</var>, o produto escalar com a identidade fica −0,7071, θ vira 135°, e a SLERP sem correção dá, no meio do caminho, uma rotação de 135° em torno de −<var>z</var>: o objeto gira 270° pelo lado errado. Na prática, motores com centenas de juntas e keyframes próximos usam a NLERP (LERP seguida de normalização), bem mais barata e quase idêntica quando o ângulo entre chaves é pequeno; a diferença de velocidade angular só se nota em rotações grandes entre duas chaves, como em câmeras.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/ap-slerp.webp" alt="Arco entre q0 e q1: pontos do SLERP igualmente espaçados no arco, pontos do LERP na corda e sua projeção NLERP" loading="lazy">
+	<img src="img/ap-nlerp-vel.webp" alt="Gráfico do ângulo de rotação por t: SLERP reto, NLERP levemente curvo" loading="lazy">
+</div><figcaption>LERP, NLERP e SLERP para <var>t</var> = 0; 0,25; 0,5; 0,75; 1 (esquerda): os pontos da NLERP se concentram no meio do arco. À direita, o ângulo em função de <var>t</var> para uma rotação de 160°: a SLERP é linear, a NLERP não.</figcaption></figure>
+
+<p>Por que não interpolar diretamente as matrizes? Pelo mesmo motivo do candy wrapper: a média elemento a elemento de duas matrizes de rotação não é uma rotação. ½(<var>I</var> + <var>R</var><sub>z</sub>(90°)) é uma rotação de 45° com escala 0,707 (o objeto encolhe), e ½(<var>I</var> + <var>R</var><sub>z</sub>(180°)) é uma matriz singular que achata o objeto sobre o eixo <var>z</var>; a SLERP dos quatérnios correspondentes dá as rotações puras de 45° e 90°. Por isso, a cada quadro e para cada junta, o motor localiza os dois keyframes que cercam o instante, interpola a translação e a escala com LERP e a rotação com SLERP (ou NLERP), converte o quatérnio em matriz e só então calcula as matrizes combinadas e a paleta de skinning. A mesma interpolação mistura dois clipes, como andar e correr: q = SLERP(<var>q</var><sub>andar</sub>, <var>q</var><sub>correr</sub>, β) junta a junta, com β indo de 0 a 1 durante a transição. Isso só é possível porque os dois clipes animam o mesmo esqueleto, uma grande vantagem da animação esquelética sobre a animação por vértices.</p>
 
 <h2 id="tempo">Animação independente da taxa de quadros</h2>
 
@@ -216,7 +259,7 @@ function render() {
 
 <p>O <code>crossFadeTo(outra, duração, warp)</code> faz a transição suave entre duas ações: ao longo da duração, o peso da primeira cai de 1 a 0 enquanto o da segunda sobe de 0 a 1, e a pose de cada osso é a mistura ponderada das duas; com <code>warp = true</code>, as velocidades também são ajustadas para que os ciclos (passos de caminhada e de corrida) fiquem sincronizados durante a transição. Por isso as duas ações precisam estar tocando. Por fim, o exemplo clona o modelo com <code>SkeletonUtils.clone</code>, e não com o <code>clone</code> comum: uma malha com skin referencia os ossos do seu esqueleto, e o clone comum faria a cópia continuar presa aos ossos do original, enquanto o <code>SkeletonUtils.clone</code> recria o esqueleto e religa a pele aos ossos novos, permitindo animar várias cópias de forma independente.</p>
 
-<nav class="chapter-nav"><a href="gltf.html">← Formatos e glTF</a><a href="cartoes.html">Revisar com cartões →</a></nav>
+<nav class="chapter-nav"><a href="gltf.html">← Formatos e glTF</a><a href="ambiente.html">Reflexos, relevo e espelhos →</a></nav>
 </article>
 </main>
 </body>

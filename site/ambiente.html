@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<title>Reflexos, relevo e espelhos · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html" aria-current="page">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html">Provas</a>
+</nav></header>
+<main>
+<article class="book">
+<p class="small muted" style="font-family:var(--sans);margin-bottom:4px">Capítulo 5</p>
+<h1>Reflexos, relevo e espelhos</h1>
+
+<nav class="toc panel"><strong>Neste capítulo</strong><ol>
+	<li><a href="#ideia">Mapeamento de ambiente: a ideia e a hipótese</a></li>
+	<li><a href="#latlong">Latitude-longitude</a></li>
+	<li><a href="#sphere">Sphere mapping</a></li>
+	<li><a href="#cubo">Cube mapping</a></li>
+	<li><a href="#outras">Outras projeções e comparação</a></li>
+	<li><a href="#refracao">Mapeamento de ambiente refrativo</a></li>
+	<li><a href="#escalas">Bump mapping: as escalas de detalhe e a ideia de Blinn</a></li>
+	<li><a href="#tbn">O referencial tangente (TBN)</a></li>
+	<li><a href="#blinn">Offset map e campo de alturas</a></li>
+	<li><a href="#normal">Normal mapping</a></li>
+	<li><a href="#espelhos">Espelhos planos: a matriz de reflexão</a></li>
+	<li><a href="#stencil">Desenhando o mundo espelhado</a></li>
+</ol></nav>
+
+<p>Este capítulo reúne a segunda parte da apostila: três técnicas que enganam o olho sem fazer o trabalho físico completo. O mapeamento de ambiente simula reflexos e refrações consultando uma textura em vez de traçar raios; o bump mapping simula relevo alterando a normal usada na iluminação em vez de alterar a geometria; e os espelhos planos produzem reflexos exatos renderizando a cena uma segunda vez, refletida, e recortando o resultado com o stencil buffer. Nas três, a pergunta de prova típica é a mesma: qual hipótese a técnica faz, e o que se vê na imagem quando essa hipótese é violada.</p>
+
+<h2 id="ideia">Mapeamento de ambiente: a ideia e a hipótese</h2>
+
+<p>Objetos brilhantes refletem o mundo ao redor, e objetos transparentes o refratam. Simular isso com precisão exige traçado de raios: seguir o raio refletido, descobrir em que superfície ele bate e calcular a iluminação naquele ponto, recursivamente. O <em>mapeamento de ambiente</em> (<em>environment mapping</em>), proposto por Blinn e Newell em 1976, troca esse trabalho por uma consulta de textura. Ele guarda numa ou mais imagens uma <em>função esférica</em>, um valor de radiância para cada direção do espaço, e, para sombrear um ponto espelhado, calcula a direção refletida e lê na textura a cor que chega daquela direção.</p>
+
+<figure class="fig"><img src="img/am-bules.webp" alt="Bule metálico e coelho de vidro refletindo e refratando o ambiente ao redor" loading="lazy"><figcaption>Bules renderizados com mapeamento de ambiente: o ambiente aparece refletido (e, no vidro, refratado) sem nenhum raio traçado.</figcaption></figure>
+
+<p>Tudo depende de uma hipótese: a radiância incidente <var>L</var><sub>i</sub> depende <em>apenas da direção</em>, e não da posição do ponto que está sendo sombreado. Isso equivale a supor que o ambiente está "no infinito", isto é, que os objetos e as luzes refletidos estão longe em relação ao tamanho do refletor, e que o objeto não reflete a si mesmo. Quando a hipótese vale, uma única tabela bidimensional serve para iluminar uma superfície espelhada de qualquer forma. Quando não vale, os erros aparecem exatamente onde a posição importa: num objeto que reflete partes de si mesmo (o bico do bule não aparece no corpo do bule) ou em objetos próximos, cujo reflexo não tem a paralaxe correta.</p>
+
+<p>O caso mais simples é o <em>mapeamento de reflexão</em>, em que o material é um espelho perfeito. A luz que sai do ponto em direção ao olho vem de uma única direção, o vetor de visão refletido. Com <var>n</var> a normal unitária e <var>v</var> o vetor unitário que vai do ponto ao olho, decompõe-se <var>v</var> numa parte paralela à normal, (<var>n</var>·<var>v</var>)<var>n</var>, e numa parte tangente, <var>v</var> − (<var>n</var>·<var>v</var>)<var>n</var>. A reflexão mantém a parte paralela e inverte a tangente, o que dá</p>
+
+<div class="eq"><var>r</var> = 2(<var>n</var>·<var>v</var>)<var>n</var> − <var>v</var>, &nbsp;&nbsp; <var>L</var><sub>o</sub>(<var>v</var>) = <var>F</var>(<var>n</var>, <var>r</var>) <var>L</var><sub>i</sub>(<var>r</var>)</div>
+
+<p>em que <var>F</var> é o termo de Fresnel, a fração refletida, muitas vezes aproximada pela fórmula de Schlick, <var>F</var> ≈ <var>F</var><sub>0</sub> + (1 − <var>F</var><sub>0</sub>)(1 − <var>n</var>·<var>v</var>)<sup>5</sup>. Um cuidado de sinal: a função <code>reflect(I, N)</code> do GLSL recebe o vetor <em>incidente</em>, que sai do olho em direção à superfície, e calcula <var>I</var> − 2(<var>N</var>·<var>I</var>)<var>N</var>; como esse <var>I</var> tem sinal oposto ao <var>v</var> acima, as duas fórmulas dão o mesmo vetor refletido.</p>
+
+<div class="ex"><strong>Exemplo resolvido: vetor de reflexão</strong>
+<p>Com <var>n</var> = (0; 0,6; 0,8) e <var>v</var> = (0, 0, 1): <var>k</var> = <var>n</var>·<var>v</var> = 0,8. Então <var>r</var> = (2·0,8·0 − 0; 2·0,8·0,6 − 0; 2·0,8·0,8 − 1) = (0; 0,96; 0,28), que tem norma 1, como deve ter o reflexo de vetores unitários. O ângulo de incidência, arccos 0,8 ≈ 36,87°, é igual ao de reflexão, arccos(<var>n</var>·<var>r</var>) = arccos(0,576 + 0,224) ≈ 36,87°.</p>
+</div>
+
+<figure class="fig"><img src="img/am-reflexao.webp" alt="Diagrama: observador, vetor v, normal n e vetor refletido r apontando para o mapa de ambiente" loading="lazy"><figcaption>O vetor refletido <var>r</var>, calculado a partir de <var>v</var> e <var>n</var>, passa por uma função projetora que converte a direção (<var>x</var>, <var>y</var>, <var>z</var>) em coordenadas (<var>u</var>, <var>v</var>) do mapa.</figcaption></figure>
+
+<p>O algoritmo, portanto, tem cinco passos: gerar ou carregar a textura do ambiente; em cada pixel de um objeto reflexivo, obter a normal; calcular o vetor refletido; convertê-lo em coordenadas de textura por meio de uma <em>função projetora</em>; e usar o texel lido como radiância incidente. As técnicas que veremos a seguir (lat-long, sphere map, cube map, paraboloide dual, octaédrico) diferem só na função projetora, isto é, em como a esfera de direções é planificada em imagens.</p>
+
+<p>Duas observações completam a ideia. A primeira é que superfícies <em>planas</em> funcionam mal com mapeamento de ambiente: numa superfície plana, os vetores refletidos variam poucos graus de um pixel para outro, e uma pequena região do mapa acaba esticada sobre uma área enorme da tela. Para pisos e espelhos usam-se técnicas próprias de reflexão planar, como os espelhos do fim deste capítulo, ou mapas com correção de paralaxe. A segunda é que, quando o mapa vem de fotografias panorâmicas de alta faixa dinâmica de um lugar real, a técnica é chamada de <em>iluminação baseada em imagem</em> (IBL). Combinar o mapa de ambiente com normal mapping é particularmente eficaz, e historicamente importante: o <em>bumped environment mapping</em> foi o primeiro uso, em hardware de consumo, de uma leitura de textura dependente, em que as coordenadas de uma textura são calculadas a partir de outra.</p>
+
+<h2 id="latlong">Latitude-longitude</h2>
+
+<p>O primeiro mapa de ambiente, o de Blinn e Newell, usa o sistema de latitude e longitude de um globo, só que visto de dentro, como um mapa das constelações. O vetor refletido normalizado <var>r</var>, com +<var>z</var> para cima, é convertido em coordenadas esféricas:</p>
+
+<div class="eq">ρ = arccos(<var>r</var><sub>z</sub>), &nbsp; φ = atan2(<var>r</var><sub>y</sub>, <var>r</var><sub>x</sub>), &nbsp; <var>u</var> = φ / 2π, &nbsp; <var>v</var> = ρ / π</div>
+
+<p>somando 2π a φ quando o atan2 devolve um ângulo negativo. Não é a projeção de Mercator: as linhas de latitude ficam igualmente espaçadas, enquanto a Mercator vai ao infinito nos polos. Mesmo assim, toda planificação de uma esfera distorce, e aqui a distorção é grande: perto dos polos, uma linha inteira da textura representa um único ponto, de modo que as regiões polares recebem muito mais texels que o equador. Além de desperdiçar memória, isso cria artefatos de filtragem nas duas singularidades, porque o núcleo de filtragem do hardware não acompanha o estiramento. E, embora a conta seja simples, arco-cosseno e arco-tangente são caros na GPU.</p>
+
+<figure class="fig"><img src="img/am-latlong.webp" alt="Mapa da Terra em projeção latitude-longitude, com as regiões polares esticadas" loading="lazy"><figcaption>A Terra em latitude-longitude: note o estiramento nas regiões polares, que recebem muito mais texels que o equador.</figcaption></figure>
+
+<div class="ex"><strong>Exemplo resolvido: indexando o lat-long</strong>
+<p>Para <var>r</var> = (0,6; 0; 0,8): ρ = arccos 0,8 = 0,6435 rad e φ = atan2(0; 0,6) = 0, logo (<var>u</var>, <var>v</var>) = (0; 0,2048). Para <var>r</var> = (−0,5; −0,5; 0,7071): ρ = π/4 e φ = −3π/4, que vira 5π/4 somando 2π, logo (<var>u</var>, <var>v</var>) = (0,625; 0,25).</p>
+</div>
+
+<h2 id="sphere">Sphere mapping</h2>
+
+<p>O <em>sphere map</em> foi a primeira técnica de mapeamento de ambiente suportada em hardware comercial. A textura é a imagem de uma esfera perfeitamente espelhada vista de longe (ortograficamente): como uma esfera espelhada reflete praticamente todas as direções na sua metade visível, uma única imagem circular contém o ambiente inteiro ao redor de um ponto. Para um ambiente real, basta fotografar uma esfera brilhante, como uma bola de árvore de Natal; essa imagem também é chamada de <em>light probe</em>, porque registra a iluminação naquele ponto. Para cenas sintéticas, o mapa pode ser gerado por ray tracing ou convertido a partir de um cube map.</p>
+
+<figure class="fig"><img src="img/am-sphere.webp" alt="Fotografia de esfera espelhada e um sphere map ao lado do mesmo ambiente em latitude-longitude" loading="lazy"><figcaption>Um sphere map é a foto de uma esfera espelhada (esquerda); à direita, um sphere map e o mesmo ambiente em formato latitude-longitude.</figcaption></figure>
+
+<p>Indexar o mapa é inverter esse processo: dado o vetor refletido, achar o ponto da esfera que reflete aquela direção. No espaço do sphere map o olho olha sempre ao longo de <var>v</var> = (0, 0, 1), e, pela lei da reflexão, a normal da esfera no ponto procurado é o vetor bissetor entre <var>v</var> e <var>r</var>. A normal não normalizada é a soma <var>r</var> + <var>v</var> = (<var>r</var><sub>x</sub>, <var>r</var><sub>y</sub>, <var>r</var><sub>z</sub> + 1); como a esfera tem raio 1 e está na origem, a normal unitária é também a posição do ponto, e suas coordenadas <var>x</var> e <var>y</var>, levadas de [−1, 1] para [0, 1], são as coordenadas de textura:</p>
+
+<div class="eq"><var>m</var> = √(<var>r</var><sub>x</sub>² + <var>r</var><sub>y</sub>² + (<var>r</var><sub>z</sub> + 1)²), &nbsp; <var>u</var> = <var>r</var><sub>x</sub>/(2<var>m</var>) + 0,5, &nbsp; <var>v</var> = <var>r</var><sub>y</sub>/(2<var>m</var>) + 0,5</div>
+
+<p>Um reflexo quase "para a frente", como <var>r</var> = (0,6; 0; 0,8), dá <var>m</var> ≈ 1,897 e <var>u</var> ≈ 0,658, perto do centro da imagem; um reflexo "para trás", como (0,8; 0; −0,6), dá <var>u</var> ≈ 0,947, perto da borda; e a direção exatamente oposta ao observador, (0, 0, −1), dá <var>m</var> = 0, a única singularidade do mapa, que corresponde a toda a circunferência da borda.</p>
+
+<p>Comparado ao lat-long, o sphere map é bem mais simples de calcular e tem uma única singularidade, mas traz três problemas. A amostragem é muito desigual, com pouquíssima resolução perto da borda do círculo, onde ficam as direções de trás. O mapa vale para <em>uma única direção de visão</em>: como foi feito para o olho olhando ao longo de <var>z</var>, mudar o ponto de vista exige recalculá-lo, e por isso na prática ele acompanha a câmera, no espaço de visão. E o mapeamento é altamente não linear, de modo que interpolar linearmente as coordenadas de textura entre os vértices de um triângulo, como o rasterizador faz, pega os texels errados: o caminho correto entre dois pontos do mapa é um arco, e a interpolação percorre a corda, atravessando os anéis errados. As soluções são calcular as coordenadas por pixel, no fragment shader, ou usar uma malha bem refinada.</p>
+
+<figure class="fig"><img src="img/am-sphere-interp.webp" alt="Dois sphere maps em anéis: à esquerda o arco correto, à direita o segmento reto da interpolação linear" loading="lazy"><figcaption>O problema da interpolação no sphere map: o arco correto (esquerda) e a corda obtida interpolando linearmente as coordenadas (direita).</figcaption></figure>
+
+<p>Como cada ponto do sphere map corresponde a uma normal (para a vista fixa), o mapa pode guardar não só reflexos, mas o resultado de qualquer BRDF isotrópica sob uma iluminação fixa. Indexando um mapa pela normal e outro pelo vetor refletido e somando os dois, obtêm-se efeitos difusos e especulares baratíssimos: é o sombreamento <em>MatCap</em>, popularizado pelo ZBrush. A iluminação, porém, acompanha a câmera, o que se percebe ao girar a vista.</p>
+
+<figure class="fig"><img src="img/am-matcap.webp" alt="Bule e objetos metálicos sombreados por dois sphere maps MatCap" loading="lazy"><figcaption>Renderização MatCap: os objetos são sombreados por dois sphere maps, um indexado pela normal e outro pelo vetor refletido, ambos em espaço de visão.</figcaption></figure>
+
+<h2 id="cubo">Cube mapping</h2>
+
+<p>O <em>cube map</em>, introduzido por Greene em 1986, é de longe o mapa de ambiente mais usado hoje, e sua projeção é feita diretamente pelo hardware. Imagina-se um cubo centrado no objeto (ou na câmera), com as faces alinhadas aos eixos, e projeta-se o ambiente sobre as seis faces. Costuma-se desenhá-lo aberto em cruz, mas na GPU ele é guardado como seis texturas quadradas, sem desperdício.</p>
+
+<figure class="fig"><img src="img/am-cubo.webp" alt="Cube map aberto em cruz com as faces +X, −X, +Y, −Y, +Z, −Z e um vetor R nos eixos" loading="lazy"><figcaption>O cube map aberto em cruz: uma face por semieixo. A face consultada é a da componente de maior módulo do vetor <var>R</var>.</figcaption></figure>
+
+<p>Para cada pixel, calcula-se o vetor refletido <var>R</var> e escolhe-se a face pela componente de <var>R</var> de maior módulo, com o seu sinal: para <var>R</var> = (0,3; 0,2; 0,8), a maior é <var>r</var><sub>z</sub> = 0,8 &gt; 0, e a face é +<var>Z</var>. As coordenadas dentro da face saem dividindo as outras duas componentes pela dominante, o que é a projeção central de <var>R</var> sobre a face, e remapeando de [−1, 1] para [0, 1]. No exemplo, 0,3/0,8 = 0,375 e 0,2/0,8 = 0,25, que viram (0,6875; 0,625). (A convenção exata do OpenGL troca alguns sinais por face; para +<var>Z</var>, o <var>t</var> sai com o sinal de −<var>r</var><sub>y</sub>, dando 0,375.) Note que a posição do ponto não entra na consulta, só a direção, coerente com a hipótese do ambiente no infinito, e que não é preciso normalizar <var>R</var>, pois multiplicá-lo por um escalar positivo não muda nem a face nem as razões.</p>
+
+<p>O cube map pode ser criado renderizando a cena seis vezes, com a câmera no centro do cubo olhando para cada face com campo de visão de 90°, inclusive a cada quadro, como fazem jogos de corrida para que o reflexo dos carros acompanhe a pista; ou tirando seis fotos de um ambiente real; ou ainda projetando um panorama esférico nas seis faces. As vantagens sobre as alternativas explicam o seu domínio: ao contrário do sphere map, é <em>independente da vista</em>, e o mesmo mapa serve para qualquer posição de câmera; a amostragem é muito mais uniforme que a do lat-long; e o acesso é trivial, pois qualquer vetor serve diretamente como coordenada de textura tridimensional. O defeito histórico era a costura entre as faces: GPUs antigas não filtravam entre faces diferentes, e a filtragem bilinear revelava as arestas do cubo, o que se contornava renderizando cada face com campo de visão ligeiramente maior. As GPUs modernas filtram corretamente através das arestas.</p>
+
+<div class="exam"><strong>Prova 2 de 2025 (<a href="prova2-2025.html#q2">ver a prova resolvida</a>)</strong>
+<p>A questão 2 mostra a lataria curva de um carro refletindo o céu e as árvores e pede uma solução focada em performance e outra em realismo. A resposta é este capítulo: cube map estático (uma passada, uma leitura de textura por pixel) e cube map dinâmico renderizado a cada quadro (seis passadas a mais), sempre com o vetor refletido e o Fresnel. O espelho plano com stencil não serve, porque a superfície é curva.</p>
+</div>
+
+<h2 id="outras">Outras projeções e comparação</h2>
+
+<p>O <em>paraboloide dual</em>, de Heidrich e Seidel, usa duas texturas circulares, cada uma a imagem de um paraboloide espelhado que cobre um hemisfério; o sinal de <var>r</var><sub>z</sub> escolhe a textura, e <var>u</var> = <var>r</var><sub>x</sub>/(2(1 + <var>r</var><sub>z</sub>)) + 0,5. A amostragem é ainda mais uniforme que a do cube map, mas a costura entre as duas metades exige cuidado na filtragem e encarece o acesso. O <em>mapeamento octaédrico</em> projeta a esfera num octaedro, normalizando a direção pela norma L1 (<var>r</var>′ = <var>r</var>/(|<var>r</var><sub>x</sub>| + |<var>r</var><sub>y</sub>| + |<var>r</var><sub>z</sub>|)), e desdobra as oito faces num quadrado: o hemisfério de cima indexa a textura diretamente, e o de baixo é "dobrado" para os cantos. Suas costuras coincidem com as bordas da textura, de modo que o modo de amostragem com volta (wrap) resolve a filtragem sozinho; a distorção é parecida com a do cube map, e a mesma ideia serve para comprimir vetores unitários em duas coordenadas.</p>
+
+<figure class="fig"><img src="img/am-octaedrico.webp" alt="Duas esferas com o padrão de planificação do cube map e do mapeamento octaédrico" loading="lazy"><figcaption>Planificação de uma esfera em cube map (esquerda) e octaédrica (direita).</figcaption></figure>
+
+<div class="tbl"><table>
+<thead><tr><th>Projeção</th><th>Texturas</th><th>Vantagens</th><th>Desvantagens</th></tr></thead>
+<tbody>
+<tr><td>Lat-long (Blinn e Newell, 1976)</td><td>1 retangular</td><td>Intuitiva; fácil de capturar como panorama</td><td>Amostragem muito desigual; singularidades nos polos; arccos e atan2 caros</td></tr>
+<tr><td>Sphere map</td><td>1 circular</td><td>Simples; obtido fotografando uma esfera; uma só singularidade; primeiro em hardware</td><td>Depende da vista; pouca resolução na borda; mapeamento não linear (interpolação errada)</td></tr>
+<tr><td>Cube map (Greene, 1986)</td><td>6 quadradas</td><td>Independente da vista; amostragem razoavelmente uniforme; suporte nativo; acesso direto por <var>R</var></td><td>Seis imagens; costuras em hardware antigo</td></tr>
+<tr><td>Paraboloide dual</td><td>2 circulares</td><td>Amostragem mais uniforme</td><td>Costura entre as metades encarece o acesso</td></tr>
+<tr><td>Octaédrico</td><td>1 quadrada</td><td>Costuras nas bordas da textura; bom desempenho; comprime direções</td><td>Matemática um pouco mais elaborada</td></tr>
+</tbody>
+<caption>Comparação das projeções de mapas de ambiente.</caption>
+</table></div>
+
+<h2 id="refracao">Mapeamento de ambiente refrativo</h2>
+
+<p>Para materiais transparentes, como vidro e gelo, consulta-se o mapa com o vetor <em>refratado</em> em vez do refletido. A direção refratada segue a lei de Snell, <var>n</var><sub>1</sub> sen θ<sub>1</sub> = <var>n</var><sub>2</sub> sen θ<sub>2</sub>, em que <var>n</var><sub>1</sub> e <var>n</var><sub>2</sub> são os índices de refração dos meios (ar ≈ 1,0003, água ≈ 1,333, vidro ≈ 1,5, diamante ≈ 2,417) e os ângulos são medidos em relação à normal. Com <var>I</var> o vetor incidente unitário, <var>n</var> a normal unitária do lado de onde vem a luz e η = <var>n</var><sub>1</sub>/<var>n</var><sub>2</sub>, o vetor refratado é</p>
+
+<div class="eq"><var>w</var> = −(<var>I</var>·<var>n</var>)η, &nbsp; <var>k</var> = √(1 + (<var>w</var> − η)(<var>w</var> + η)), &nbsp; <var>T</var> = η<var>I</var> + (<var>w</var> − <var>k</var>)<var>n</var></div>
+
+<p>A fórmula vem de separar <var>T</var> numa parte tangente, que é η vezes a parte tangente de <var>I</var>, e numa parte normal, −cos θ<sub>2</sub> <var>n</var>; a raiz <var>k</var> é exatamente cos θ<sub>2</sub>. Se o radicando ficar negativo, não existe raio refratado: é a <em>reflexão interna total</em>, que só acontece saindo de um meio mais denso para um menos denso (η &gt; 1), acima do ângulo crítico arcsen(<var>n</var><sub>2</sub>/<var>n</var><sub>1</sub>), cerca de 41,8° do vidro para o ar.</p>
+
+<div class="ex"><strong>Exemplo resolvido: vetor refratado</strong>
+<p>Do ar para o vidro (η = 1/1,5 ≈ 0,6667), com incidência de 45° na superfície <var>y</var> = 0: <var>I</var> = (0,7071; −0,7071; 0) e <var>n</var> = (0, 1, 0). Então <var>I</var>·<var>n</var> = −0,7071, <var>w</var> = 0,4714 e <var>k</var> = √(1 + (−0,1953)(1,1381)) = √0,7778 = 0,8819. Com <var>w</var> − <var>k</var> = −0,4105, <var>T</var> = (0,4714; −0,8819; 0), unitário, a 28,13° da normal: o raio se aproxima da normal ao entrar no meio mais denso, e de fato 1,5·sen 28,13° ≈ 0,7071 = sen 45°.</p>
+</div>
+
+<figure class="fig"><img src="img/am-refracao.webp" alt="Diagrama: câmera, vetor incidente I, objeto transparente e vetor refratado T indo até o mapa de ambiente" loading="lazy"><figcaption>O vetor refratado <var>T</var>, calculado na primeira interseção, indexa o mapa de ambiente; a segunda refração, na saída do objeto, é ignorada.</figcaption></figure>
+
+<p>Na prática, usa-se só a primeira refração. Fisicamente, o raio atravessa o objeto e refrata de novo ao sair, mas calcular essa segunda refração exigiria saber onde ele sai, isto é, a espessura e a face traseira do objeto, o que é caro. É comum misturar reflexão e refração pelo termo de Fresnel, <var>c</var> = <var>F</var> <var>c</var><sub>refl</sub> + (1 − <var>F</var>) <var>c</var><sub>refr</sub>, e usar índices ligeiramente diferentes para R, G e B para simular a dispersão cromática.</p>
+
+<h2 id="escalas">Bump mapping: as escalas de detalhe e a ideia de Blinn</h2>
+
+<p>O detalhe de um objeto pode ser classificado em três escalas. A <em>macroescala</em> cobre muitos pixels e é representada pela geometria, por vértices e triângulos: os membros e a cabeça de um personagem. A <em>microescala</em> é muito menor que um pixel e fica encapsulada no modelo de sombreamento, que simula como a rugosidade microscópica interage com a luz: é por isso que pele e tecido parecem materiais diferentes. Entre as duas fica a <em>mesoescala</em>: detalhes complexos demais para serem modelados com triângulos individuais, mas grandes o bastante para que o observador perceba variações de curvatura ao longo de alguns pixels, como rugas, costuras, poros e ranhuras. É para essa escala que existe a família de técnicas chamada <em>bump mapping</em>.</p>
+
+<p>A ideia, de Blinn (1978), é que uma superfície parece ter relevo se, durante o sombreamento, a normal verdadeira for substituída por uma normal levemente perturbada, lida de uma textura. Em vez de usar a textura para mudar a cor na equação de iluminação, usa-se a textura para mudar a <em>normal</em>. A normal geométrica não muda, a superfície continua plana, e a operação não tem equivalente físico; mas, assim como ter uma normal por vértice dá a ilusão de que uma malha facetada é suave, alterar a normal por pixel muda a percepção da própria superfície do triângulo. A limitação decorre da mesma ideia: como a geometria não muda, a silhueta continua lisa, o relevo não projeta sombra sobre si mesmo e, vista de lado, a superfície revela que é plana.</p>
+
+<h2 id="tbn">O referencial tangente (TBN)</h2>
+
+<p>Para perturbar a normal é preciso dizer em relação a quê. Guarda-se em cada vértice um <em>referencial tangente</em>: além da normal <var>n</var>, a <em>tangente</em> <var>t</var> e a <em>bitangente</em> <var>b</var> (às vezes chamada, incorretamente, de binormal), que representam no espaço do objeto as direções dos eixos <var>u</var> e <var>v</var> da textura de relevo. Os três vetores formam a matriz TBN, que leva uma direção do mundo para o espaço tangente fazendo três produtos escalares, <var>l</var>′ = (<var>t</var>·<var>l</var>, <var>b</var>·<var>l</var>, <var>n</var>·<var>l</var>); se a base é ortonormal, a inversa é a transposta, e uma normal lida no espaço tangente volta ao mundo como <var>n</var><sub>mundo</sub> = <var>n</var>′<sub>x</sub><var>t</var> + <var>n</var>′<sub>y</sub><var>b</var> + <var>n</var>′<sub>z</sub><var>n</var>. Assim, ou se leva a luz para o espaço tangente, ou se leva a normal lida para o mundo, e compara-se uma com a outra.</p>
+
+<p>A tangente e a bitangente de um triângulo podem ser calculadas a partir das coordenadas de textura dos vértices, exigindo que as arestas <var>e</var><sub>1</sub> = <var>p</var><sub>1</sub> − <var>p</var><sub>0</sub> e <var>e</var><sub>2</sub> = <var>p</var><sub>2</sub> − <var>p</var><sub>0</sub> se escrevam como Δ<var>u</var><var>t</var> + Δ<var>v</var><var>b</var>; resolvendo o sistema 2×2, <var>t</var> = <var>r</var>(Δ<var>v</var><sub>2</sub><var>e</var><sub>1</sub> − Δ<var>v</var><sub>1</sub><var>e</var><sub>2</sub>) e <var>b</var> = <var>r</var>(Δ<var>u</var><sub>1</sub><var>e</var><sub>2</sub> − Δ<var>u</var><sub>2</sub><var>e</var><sub>1</sub>), com <var>r</var> = 1/(Δ<var>u</var><sub>1</sub>Δ<var>v</var><sub>2</sub> − Δ<var>u</var><sub>2</sub>Δ<var>v</var><sub>1</sub>). A base não precisa ser ortogonal, porque a textura pode estar distorcida sobre a superfície, mas uma base não ortogonal não se inverte por transposição. Para economizar memória pode-se guardar só <var>t</var> e <var>b</var> e obter <var>n</var> = <var>t</var> × <var>b</var>, desde que a orientação (handedness) seja sempre a mesma; em modelos simétricos com a textura espelhada, a orientação se inverte de um lado para o outro, e guarda-se um bit extra por vértice para negar o produto vetorial.</p>
+
+<h2 id="blinn">Offset map e campo de alturas</h2>
+
+<p>Blinn propôs duas formas de guardar a perturbação. Na primeira, o <em>offset map</em>, cada texel guarda dois valores com sinal, <var>b</var><sub>u</sub> e <var>b</var><sub>v</sub>, que dizem quanto inclinar a normal ao longo dos eixos da textura: <var>n</var>′ = <var>n</var> + <var>b</var><sub>u</sub><var>t</var> + <var>b</var><sub>v</sub><var>b</var>, renormalizada em seguida. Com <var>n</var> = (0, 1, 0), <var>t</var> = (1, 0, 0), <var>b</var> = (0, 0, −1) e o texel (0,3; −0,2), por exemplo, <var>n</var>′ = (0,3; 1; 0,2), que normalizada dá (0,282; 0,941; 0,188); sob uma luz vinda de cima o termo difuso cai de 1 para 0,941, e o pixel parece estar numa encosta. Na segunda, o <em>campo de alturas</em>, a textura é monocromática e cada valor é uma altura (branco alto, preto baixo, ou o contrário, conforme o programa); as inclinações em <var>u</var> e <var>v</var> saem das diferenças entre colunas e entre linhas vizinhas, às vezes com o filtro de Sobel. É o formato mais comum na criação e no escaneamento de relevos.</p>
+
+<figure class="fig"><img src="img/am-bump.webp" alt="Diagrama: normal n inclinada pelos valores bu e bv; campo de alturas com as normais resultantes" loading="lazy"><figcaption>Esquerda: a normal é inclinada pelos valores (<var>b</var><sub>u</sub>, <var>b</var><sub>v</sub>) do offset map. Direita: um campo de alturas e as normais de sombreamento que ele produz.</figcaption></figure>
+
+<h2 id="normal">Normal mapping</h2>
+
+<p>A forma mais usada hoje é guardar diretamente a normal perturbada numa imagem RGB: o <em>normal map</em>. Matematicamente o resultado é idêntico ao de Blinn; muda só o formato. Cada componente da normal, de −1 a 1, é levada a um canal de 8 bits por <var>c</var> = round((<var>n</var> + 1)/2 · 255), e decodificada por <var>n</var> = <var>c</var>/255 · 2 − 1. O vermelho é o desvio em <var>x</var>, o verde em <var>y</var> e o azul em <var>z</var>. Uma superfície sem perturbação tem normal (0, 0, 1) no espaço tangente, que vira a cor (128, 128, 255), um azul claro: é por isso que os normal maps têm aquela cor azulada característica.</p>
+
+<figure class="fig"><img src="img/am-normalmap.webp" alt="Normal map azulado com formas circulares e triangulares e o cubo de madeira renderizado com ele" loading="lazy"><figcaption>Normal map (esquerda) e o resultado num cubo (direita). O relevo convence de frente, mas o topo do cubo e a silhueta continuam planos.</figcaption></figure>
+
+<p>A normal pode ser guardada em três espaços. No espaço do mundo ou do objeto, ela é usada diretamente, mas a textura fica presa àquela geometria naquela orientação e não pode ser reutilizada. No <em>espaço tangente</em>, a normal é relativa à própria superfície, o que permite deformar a malha (animação) e reutilizar a mesma textura em vários lugares; é o caso usual. Como num normal map tangente a componente <var>z</var> é sempre positiva, basta guardar <var>x</var> e <var>y</var> e reconstruir <var>z</var> = √(1 − <var>x</var>² − <var>y</var>²), o que melhora a compressão. Um normal map também pode ser gerado de um mapa de alturas por diferenças centradas, <var>n</var> = (−<var>h</var><sub>x</sub>, −<var>h</var><sub>y</sub>, 1) normalizada.</p>
+
+<div class="ex"><strong>Exemplo resolvido: decodificando um texel</strong>
+<p>O texel (200, 128, 230) dá <var>x</var> = 200/255·2 − 1 = 0,5686, <var>y</var> = 0,0039 e <var>z</var> = 0,8039 (norma 0,985 por causa da quantização; normalizada, (0,5775; 0,0040; 0,8164)). Num chão com <var>t</var> = (1, 0, 0), <var>b</var> = (0, 0, −1), <var>n</var> = (0, 1, 0), a normal no mundo é 0,5775<var>t</var> + 0,0040<var>b</var> + 0,8164<var>n</var> = (0,5775; 0,8164; −0,0040), e com luz de cima o termo de Lambert cai de 1,0 para 0,8164.</p>
+</div>
+
+<figure class="fig"><img src="img/am-normalmap-jogo.webp" alt="Fachada de templo num jogo sem e com normal maps, e os dois normal maps usados" loading="lazy"><figcaption>Normal mapping numa cena de jogo: sem os normal maps (esquerda) e com eles (direita); embaixo, os mapas usados.</figcaption></figure>
+
+<p>Filtrar normal maps é mais difícil que filtrar texturas de cor, porque a relação entre a normal e a cor final não é linear. Imagine uma escada de mármore brilhante vista de longe: os topos e as laterais dos degraus pegam brilhos especulares de direções diferentes, mas a normal média aponta a 45° e pegaria brilhos de outra direção; sem filtragem adequada, os brilhos "piscam" conforme a amostra cai num degrau ou noutro. O caso lambertiano é quase linear, porque a média dos produtos escalares é o produto escalar com a normal média (sem normalizar), e o mipmap padrão dá quase o resultado certo; só o <code>max(0, ·)</code> estraga a conta sob luz rasante, deixando a superfície um pouco escura demais. Por fim, o <em>horizon mapping</em> deixa os relevos projetarem sombra sobre a própria superfície, guardando por texel o ângulo do horizonte em algumas direções.</p>
+
+<h2 id="espelhos">Espelhos planos: a matriz de reflexão</h2>
+
+<p>Um espelho plano pode ser desenhado com exatidão, e com a paralaxe correta, renderizando a cena duas vezes: uma vez normalmente, e outra refletida, como o "mundo atrás do espelho". Ao contrário do mapeamento de ambiente, não há hipótese de ambiente distante; o preço é renderizar tudo de novo para cada espelho.</p>
+
+<p>Se o espelho passa pela origem e está alinhado com um eixo, refletir é negar uma coordenada com uma matriz de escala: para o chão <var>y</var> = 0, <var>S</var>(1, −1, 1); para a parede <var>z</var> = 0, <var>S</var>(1, 1, −1). Para um espelho em posição qualquer, que passa pelo ponto <var>p</var> com normal <var>n</var>, muda-se de sistema de coordenadas: leva-se o ponto para o referencial do espelho (transladando por −<var>p</var> e girando para que <var>n</var> vire o eixo <var>z</var> local), reflete-se negando o <var>z</var> local e volta-se ao mundo:</p>
+
+<div class="eq"><var>M</var><sub>espelho</sub> = <var>T</var>(<var>p</var>) <var>R</var>(<var>n</var>) <var>S</var>(1, 1, −1) <var>R</var>(<var>n</var>)<sup>−1</sup> <var>T</var>(−<var>p</var>)</div>
+
+<figure class="fig"><img src="img/am-espelho-matriz.webp" alt="Slide com a composição da matriz do espelho: x levado às coordenadas do espelho, refletido e trazido de volta" loading="lazy"><figcaption>A composição da matriz do espelho: <var>x</var> vai para as coordenadas do espelho (<var>x</var>′), é refletido (<var>x</var>″) e volta ao mundo (<var>x</var>‴).</figcaption></figure>
+
+<p>Multiplicando tudo chega-se a uma forma fechada mais prática. Escrevendo o plano como <var>n</var>·<var>x</var> + <var>d</var> = 0, com <var>n</var> unitário e <var>d</var> = −<var>n</var>·<var>p</var>, a distância com sinal de um ponto ao plano é <var>s</var> = <var>n</var>·<var>x</var> + <var>d</var>, e refletir é andar 2<var>s</var> no sentido de −<var>n</var>: <var>x</var>′ = <var>x</var> − 2(<var>n</var>·<var>x</var> + <var>d</var>)<var>n</var>. Para um espelho na parede <var>z</var> = 2 e o ponto (1, 1, 5), <var>s</var> = 3 e o reflexo é (1, 1, −1): estava 3 unidades à frente, fica 3 unidades atrás. Para desenhar o mundo refletido basta pré-multiplicar a matriz de modelo-visão pela matriz do espelho, o que equivale a refletir a câmera.</p>
+
+<p>Dois detalhes práticos caem com frequência. O primeiro é que a matriz de reflexão tem determinante −1 e inverte a orientação dos triângulos: o que era anti-horário vira horário, e por isso é preciso inverter o teste de backface culling (trocar <code>glFrontFace(GL_CCW)</code> por <code>GL_CW</code>) ao desenhar o mundo refletido, ou as faces erradas serão descartadas. O segundo é o <em>plano de recorte</em>: um objeto que está atrás do espelho no mundo real, depois de refletido, aparece <em>na frente</em> dele, "saindo" do espelho. A solução é um plano de recorte definido pelo usuário, coincidente com o plano do espelho, que descarta a geometria refletida do lado do observador (<code>gl_ClipDistance</code> no OpenGL moderno, ou o recorte oblíquo do plano próximo, de Lengyel).</p>
+
+<h2 id="stencil">Desenhando o mundo espelhado</h2>
+
+<p>Renderizar a cena refletida não basta: a menos que algo a esconda, o mundo invertido aparece também fora do espelho. Há duas estratégias para impedir isso. A primeira usa só o z-buffer: renderiza-se primeiro a cena refletida; depois, com a escrita de cor desligada, o polígono do espelho, só para gravar a profundidade dele; e por fim a cena real. Na região do espelho, o z-buffer guarda a profundidade da superfície do espelho, que está na frente do mundo refletido, e a cena real não sobrescreve o reflexo. O problema é que o reflexo que ficou fora da região do espelho só é apagado se algum objeto real for desenhado por cima; onde não há nada, como no fundo vazio, o reflexo vaza. Essa estratégia também não permite vários espelhos nem reflexos recursivos.</p>
+
+<figure class="fig"><img src="img/am-espelho-vaza.webp" alt="Dinossauro verde sobre piso espelhado: à esquerda o reflexo aparece fora do piso, à direita só dentro dele" loading="lazy"><figcaption>Sem limitar a região do espelho, o reflexo do dinossauro aparece onde não deveria (esquerda); com o stencil, só aparece no piso (direita).</figcaption></figure>
+
+<p>A segunda estratégia desenha o mundo real primeiro e usa o <em>stencil buffer</em>, que funciona como o estêncil de um pintor: um buffer de 8 bits por pixel com um teste (<code>glStencilFunc</code>, por exemplo "passa se stencil == 1") e operações a realizar quando o teste do stencil falha, quando o de profundidade falha e quando ambos passam (<code>glStencilOp</code>: manter, zerar, substituir, incrementar, decrementar, inverter). O algoritmo renderiza a cena sem o espelho; para cada espelho, limpa o stencil e, com a escrita de cor desligada, desenha o polígono do espelho gravando 1 no stencil onde o teste de profundidade passa, isto é, onde o espelho está visível e não escondido por objetos à frente; limpa a profundidade dentro dessa região; desenha o mundo refletido (com a matriz do espelho, o culling invertido e o plano de recorte) apenas onde o stencil vale 1; e, opcionalmente, desenha o espelho com transparência por cima, para dar uma tonalidade ao vidro.</p>
+
+<figure class="fig"><img src="img/am-espelho-stencil.webp" alt="Cena de quarto com espelho; à direita, a cena sem espelho, o stencil com a região do espelho em branco e a cena espelhada dentro do stencil" loading="lazy"><figcaption>As passadas: a cena sem espelho, o stencil depois da segunda passada (branco = parte visível do espelho) e o mundo refletido desenhado só dentro do stencil.</figcaption></figure>
+
+<div class="ex"><strong>Exemplo resolvido: o stencil em três pixels</strong>
+<p>P1 está fora do espelho, P2 dentro dele e visível, e P3 dentro do contorno do espelho, mas encoberto por um vaso entre o olho e o espelho. Ao desenhar o espelho, P1 não é coberto (stencil 0), P2 passa na profundidade (stencil 1) e P3 falha na profundidade, porque o vaso está na frente (stencil 0). Na passada do mundo refletido, só P2 recebe o reflexo: P1 mantém o mundo real e P3 mantém o vaso, exatamente como num espelho de verdade.</p>
+</div>
+
+<p>Com o stencil é possível tratar vários espelhos, cada um com seu valor de stencil ou limpando o buffer entre eles, e até espelhos que veem outros espelhos: depois de renderizar o reflexo dentro de um espelho, renderizam-se os espelhos visíveis dentro dele, compondo as matrizes de reflexão (um espelho B visto através de A usa <var>M</var><sub>A</sub><var>M</var><sub>B</sub>) e incrementando o valor do stencil a cada nível. A recursão precisa de um limite, porque dois espelhos paralelos, como numa barbearia, gerariam infinitas imagens; com espelhos em <var>z</var> = 0 e <var>z</var> = 4 e um objeto em <var>z</var> = 1, as imagens aparecem em −1, 9, −9, 17 e assim por diante, cada nível custando mais uma passada.</p>
+
+<figure class="fig"><img src="img/am-recursivo.webp" alt="Corredor com esfera e cone refletidos repetidamente entre dois espelhos" loading="lazy"><figcaption>Espelhos que veem espelhos: cada nível de recursão é mais uma passada, até um limite fixo.</figcaption></figure>
+
+<div class="tbl"><table>
+<thead><tr><th>Aspecto</th><th>Reflexo primeiro (só z-buffer)</th><th>Mundo real primeiro + stencil</th></tr></thead>
+<tbody>
+<tr><td>Buffers</td><td>Cor e profundidade</td><td>Cor, profundidade e stencil</td></tr>
+<tr><td>Reflexo fora do espelho</td><td>Pode vazar onde nada o cobre</td><td>Impossível: o stencil recorta</td></tr>
+<tr><td>Vários espelhos</td><td>Não</td><td>Sim, uma passada por espelho</td></tr>
+<tr><td>Espelhos recursivos</td><td>Não</td><td>Sim, um valor de stencil por nível</td></tr>
+<tr><td>Custo</td><td>3 passadas</td><td>1 + 2 passadas por espelho (por nível)</td></tr>
+</tbody>
+<caption>As duas estratégias para desenhar espelhos planos.</caption>
+</table></div>
+
+<nav class="chapter-nav"><a href="animacao.html">← Animação</a><a href="cartoes.html">Revisar com cartões →</a></nav>
+</article>
+</main>
+</body>
+</html>

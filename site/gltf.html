@@ -29,6 +29,7 @@
 	<li><a href="#gltf">glTF: objetivos</a></li>
 	<li><a href="#esquema">O esquema do glTF</a></li>
 	<li><a href="#pipeline">O content pipeline em detalhe</a></li>
+	<li><a href="#versoes">De 2013 ao glTF 2.0 e o .glb</a></li>
 	<li><a href="#threejs">glTF no Three.js: o exemplo do Porsche</a></li>
 </ol></nav>
 
@@ -117,6 +118,14 @@
 </div><figcaption>Atlas de textura (esquerda) e pirâmide de mipmaps (direita).</figcaption></figure>
 
 <p>Boa parte desse trabalho é paralelizável: modelos diferentes podem ser convertidos em paralelo, polígonos triangulados em paralelo, meshes desindexadas em paralelo, imagens comprimidas em paralelo, e shaders otimizados enquanto as imagens são convertidas. O rest3d leva o pipeline para a nuvem, devolvendo uma versão do glTF específica para quem pede, por exemplo, uma para celular e outra para desktop. A lição final dos slides resume a filosofia do glTF: manter o runtime simples e empurrar o trabalho para o content pipeline.</p>
+
+<h2 id="versoes">De 2013 ao glTF 2.0 e o .glb</h2>
+
+<p>Os slides descrevem a proposta de 2013, ainda em desenvolvimento. A Khronos publicou o glTF 1.0 em outubro de 2015, mantendo a estrutura geral (cena, nós, malhas, accessors, bufferViews, buffers, materiais com technique, program e shader, texturas, skins, animações e câmeras), com objetos identificados por nomes, hierarquia de nós em árvore estrita, transformações como matriz ou TRS (rotação como quatérnio unitário, composição T·R·S), sistema destro com <var>y</var> para cima, metros e radianos, e animações só com interpolação LINEAR, usando SLERP nas rotações.</p>
+
+<p>O glTF 2.0, de 2017 (norma ISO/IEC 12113 desde 2022), foi uma reformulação. A mudança mais importante é que technique, program e shader saíram do núcleo: shaders GLSL serviam ao WebGL, mas não a Direct3D, Metal ou Vulkan, e o formato precisava ser neutro em relação à API. No lugar deles entraram materiais <em>PBR</em> no modelo metallic-roughness, descritos por poucos parâmetros (cor base, metalicidade, rugosidade, normal map, oclusão, emissão, modo de transparência) a partir dos quais cada motor gera os seus shaders. Os objetos de nível superior viraram arrays referenciados por índice, mais rápidos de resolver que nomes; um nó tem no máximo uma malha; as skins passaram a listar as juntas como índices de nós, com as matrizes inverse-bind num accessor; as animações ganharam as interpolações STEP e CUBICSPLINE e o alvo <code>weights</code>, para animar <em>morph targets</em>, que entraram no núcleo junto com os <em>sparse accessors</em>; e luzes, compressão de malhas (Draco) e texturas supercomprimidas ficaram em extensões oficiais. Nas fórmulas da especificação, a matriz de cada junta é <var>J</var><sub>j</sub> = <var>G</var><sub>j</sub> · IBM<sub>j</sub> (transformação global atual vezes inverse-bind), a matriz de skinning do vértice é a soma ponderada das matrizes das suas até quatro juntas (o linear blend skinning do <a href="animacao.html#skinning">capítulo 4</a>), e a posição de um vértice com morph targets é <var>p</var> = <var>p</var><sub>base</sub> + Σ <var>w</var><sub>i</sub>Δ<var>p</var><sub>i</sub>.</p>
+
+<p>O formato binário <code>.glb</code>, que no 1.0 era uma extensão, passou ao núcleo: um único arquivo, em little endian, com um cabeçalho de 12 bytes (a assinatura <code>0x46546C67</code>, que são os caracteres "glTF", a versão 2 e o tamanho total) seguido de blocos (<em>chunks</em>), cada um com 4 bytes de tamanho, 4 bytes de tipo e os dados. O primeiro bloco é obrigatoriamente o JSON e o segundo, opcional, o binário; cada bloco é alinhado a 4 bytes, o JSON completado com espaços e o binário com zeros. Um JSON de 1002 bytes vira 1004; com um binário de 5000 bytes, o arquivo tem 12 + (8 + 1004) + (8 + 5000) = 6032 bytes.</p>
 
 <h2 id="threejs">glTF no Three.js: o exemplo do Porsche</h2>
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Revisão de Computação Gráfica para a Prova 2: sombras, modelagem, glTF e animação, com teoria e flash cards.">
+<meta name="description" content="Revisão de Computação Gráfica para a Prova 2: sombras, modelagem, glTF, animação, mapeamento de ambiente, bump mapping e espelhos, com teoria e flash cards.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Revisão CG">
 <title>Revisão CG</title>
@@ -23,7 +23,7 @@
 </nav></header>
 <main>
 	<h1>Revisão de Computação Gráfica</h1>
-	<p class="lede">Matéria da Prova 2: sombras em tempo real, modelagem geométrica, formatos de modelos (glTF) e animação. Leia a teoria e fixe com os cartões; os que você erra voltam logo, os que acerta vão ficando cada vez mais espaçados.</p>
+	<p class="lede">Matéria da Prova 2: sombras em tempo real, modelagem geométrica, formatos de modelos (glTF), animação e reflexos, relevo e espelhos. Leia a teoria e fixe com os cartões; os que você erra voltam logo, os que acerta vão ficando cada vez mais espaçados.</p>
 
 	<div id="login"></div>
 
@@ -42,14 +42,16 @@
 
 	<h2>Teoria</h2>
 	<div class="grid">
-		<a class="tile" href="sombras.html"><strong>1. Sombras em tempo real</strong><span>Shadow volumes, shadow mapping, bias, cascatas, PCF, VSM e a questão da lanterna.</span></a>
-		<a class="tile" href="modelagem.html"><strong>2. Modelagem geométrica</strong><span>Sólidos, voxels, octrees, BSP, malhas, LOD, CSG, B-rep e winged-edge.</span></a>
+		<a class="tile" href="sombras.html"><strong>1. Sombras em tempo real</strong><span>Sombras planares, shadow volumes, shadow mapping, bias, cascatas, PCF, PCSS, VSM, ESM e a questão da lanterna.</span></a>
+		<a class="tile" href="modelagem.html"><strong>2. Modelagem geométrica</strong><span>Sólidos, voxels, octrees, BSP, malhas, LOD, CSG, B-rep, winged-edge, half-edge, Euler, retopologia e UV.</span></a>
 		<a class="tile" href="gltf.html"><strong>3. Formatos e glTF</strong><span>Formatos nativos, de intercâmbio e de runtime, esquema do glTF e content pipeline.</span></a>
-		<a class="tile" href="animacao.html"><strong>4. Animação</strong><span>Keyframes, hierarquias, skinning, quatérnios, SLERP e animação baseada em tempo.</span></a>
+		<a class="tile" href="animacao.html"><strong>4. Animação</strong><span>Keyframes, rigging, hierarquias, skinning (LBS e DQS), quatérnios, SLERP e animação baseada em tempo.</span></a>
+		<a class="tile" href="ambiente.html"><strong>5. Reflexos, relevo e espelhos</strong><span>Mapeamento de ambiente (lat-long, sphere, cube map), refração, bump e normal mapping, espelhos planos com stencil.</span></a>
 	</div>
 
 	<h2>Provas anteriores</h2>
 	<div class="grid">
+		<a class="tile" href="prova2-2025.html"><strong>Prova 2 · 2025</strong><span>Transição de correr para andar no MD2 e com skinning; reflexo na lataria de um carro (performance e realismo); sombras suaves com VSM; LOD de uma cidade no Cesium. Com a avaliação de uma folha respondida.</span></a>
 		<a class="tile" href="prova2-2024.html"><strong>Prova 2 · 2024</strong><span>Resolução comentada: a lanterna no shadow map e o emote de 3 segundos (com e sem glTF).</span></a>
 	</div>
 </main>

@@ -25,6 +25,7 @@
 
 <nav class="toc panel"><strong>Neste capítulo</strong><ol>
 	<li><a href="#intro">Sombras duras, suaves, umbra e penumbra</a></li>
+	<li><a href="#planares">Sombras planares e texturas projetivas</a></li>
 	<li><a href="#volumes">Shadow volumes</a></li>
 	<li><a href="#map">Shadow mapping</a></li>
 	<li><a href="#codigo">O shadow map do exemplo da aula</a></li>
@@ -32,7 +33,8 @@
 	<li><a href="#acne">Aliasing projetivo, acne e bias</a></li>
 	<li><a href="#resolucao">Resolução e aliasing perspectivo</a></li>
 	<li><a href="#suave">Suavização: filtragem linear, PCF e VSM</a></li>
-	<li><a href="#industria">O que a indústria usa</a></li>
+	<li><a href="#pcss">Penumbra variável (PCSS) e ESM</a></li>
+	<li><a href="#industria">O que a indústria usa: problemas e soluções</a></li>
 	<li><a href="#lanterna">Questão de prova: a lanterna</a></li>
 </ol></nav>
 
@@ -51,6 +53,34 @@
 
 <p>Em tempo real, duas famílias de técnicas dominaram a história. Nos <em>shadow volumes</em>, as sombras são representadas como volumes poligonais no espaço; eles produzem sombras duras exatas, mas são lentos e pesam muito na rasterização. No <em>shadow mapping</em>, a sombra é decidida por uma comparação de profundidades guardadas numa textura; a técnica é rápida e admite sombras suaves, ao custo de mais memória e de problemas de <em>aliasing</em>. A seguir estudamos as duas, com ênfase na segunda, que é a usada hoje praticamente em todos os jogos e a que foi implementada em aula.</p>
 
+<h2 id="planares">Sombras planares e texturas projetivas</h2>
+
+<p>Antes das duas famílias gerais, vale estudar o caso mais simples e mais comum: objetos projetando sombra sobre um plano, como um chão, uma mesa ou uma parede. A técnica de <em>sombras por projeção</em> (Blinn, 1988) renderiza o objeto uma segunda vez, achatado sobre o plano a partir da posição da luz, e desenha esse "objeto achatado" numa cor escura, sem iluminação. Tudo se resume a encontrar a matriz que faz o achatamento.</p>
+
+<p>Considere a luz em <var>l</var> = (<var>l</var><sub>x</sub>, <var>l</var><sub>y</sub>, <var>l</var><sub>z</sub>), um vértice <var>v</var> e o plano <var>y</var> = 0. O ponto projetado <var>p</var> é onde a reta que sai da luz e passa por <var>v</var> atinge o chão. Os triângulos formados pela luz e <var>p</var> e pela luz e <var>v</var> são semelhantes, e comparando as razões entre catetos horizontais e verticais, (<var>p</var><sub>x</sub> − <var>l</var><sub>x</sub>)/(<var>v</var><sub>x</sub> − <var>l</var><sub>x</sub>) = <var>l</var><sub>y</sub>/(<var>l</var><sub>y</sub> − <var>v</var><sub>y</sub>), o que dá</p>
+
+<div class="eq"><var>p</var><sub>x</sub> = (<var>l</var><sub>y</sub><var>v</var><sub>x</sub> − <var>l</var><sub>x</sub><var>v</var><sub>y</sub>) / (<var>l</var><sub>y</sub> − <var>v</var><sub>y</sub>), &nbsp; <var>p</var><sub>z</sub> = (<var>l</var><sub>y</sub><var>v</var><sub>z</sub> − <var>l</var><sub>z</sub><var>v</var><sub>y</sub>) / (<var>l</var><sub>y</sub> − <var>v</var><sub>y</sub>), &nbsp; <var>p</var><sub>y</sub> = 0</div>
+
+<figure class="fig"><img src="img/ap-sombra-proj.webp" alt="Diagrama da projeção de um vértice v no chão a partir da luz l, com os triângulos semelhantes" loading="lazy"><figcaption>Derivação por semelhança de triângulos: o triângulo da luz até o chão é semelhante ao da luz até o vértice.</figcaption></figure>
+
+<p>Como as três coordenadas têm o mesmo denominador, a conta cabe numa matriz 4×4 em coordenadas homogêneas: a matriz calcula os numeradores e põe o denominador <var>l</var><sub>y</sub> − <var>v</var><sub>y</sub> na coordenada <var>w</var>, e a divisão perspectiva, feita pelo hardware, completa o cálculo. As linhas da matriz são (<var>l</var><sub>y</sub>, −<var>l</var><sub>x</sub>, 0, 0), (0, 0, 0, 0), (0, −<var>l</var><sub>z</sub>, <var>l</var><sub>y</sub>, 0) e (0, −1, 0, <var>l</var><sub>y</sub>). Para um plano qualquer <var>n</var>·<var>x</var> + <var>d</var> = 0, substitui-se a reta <var>l</var> + <var>t</var>(<var>v</var> − <var>l</var>) na equação do plano e obtém-se <var>p</var> = <var>l</var> − (<var>d</var> + <var>n</var>·<var>l</var>)/(<var>n</var>·(<var>v</var> − <var>l</var>)) (<var>v</var> − <var>l</var>), que também vira uma matriz 4×4.</p>
+
+<div class="ex"><strong>Exemplo resolvido: sombra no chão</strong>
+<p>Luz em <var>l</var> = (2, 10, 1) e vértice <var>v</var> = (1, 4, 3). O denominador é 10 − 4 = 6; <var>p</var><sub>x</sub> = (10·1 − 2·4)/6 = 2/6 ≈ 0,333 e <var>p</var><sub>z</sub> = (10·3 − 1·4)/6 = 26/6 ≈ 4,333. Pela matriz, <var>Mv</var> = (2, 0, 26, 6), e a divisão por <var>w</var> = 6 dá o mesmo (0,333; 0; 4,333). Para o plano <var>y</var> = 1 (<var>n</var> = (0, 1, 0), <var>d</var> = −1): <var>d</var> + <var>n</var>·<var>l</var> = 9, <var>n</var>·(<var>v</var> − <var>l</var>) = −6, e <var>p</var> = <var>l</var> + 1,5(<var>v</var> − <var>l</var>) = (0,5; 1; 4).</p>
+</div>
+
+<p>Desenhar a sombra projetada exige três cuidados. Os triângulos projetados ficam exatamente sobre o plano e disputam a profundidade com ele (<em>z-fighting</em>): ou se acrescenta um pequeno viés ao plano de projeção, ou, de forma mais segura, desenha-se o chão, depois os triângulos projetados com o z-buffer desligado, e por fim o resto da cena. Se o receptor é limitado, como um retângulo, a sombra pode vazar para fora dele, e usa-se o stencil buffer para desenhá-la só onde o receptor foi desenhado. E a sombra também pode ser renderizada numa textura aplicada ao plano, uma espécie de <em>light map</em>, reaproveitável enquanto luz e oclusores não se moverem, ao custo de ficar borrada quando um texel cobre vários pixels.</p>
+
+<p>A projeção só está correta se todos os oclusores estiverem entre a luz e o plano. Se a luz estiver abaixo do ponto mais alto do objeto, os vértices mais altos são projetados <em>através</em> da luz e caem do outro lado, criando uma sombra espúria, a <em>antissombra</em>; também há erro se um objeto abaixo do plano for projetado, pois ele não deveria lançar sombra ali. Pode-se recortar explicitamente os triângulos problemáticos, mas a solução mais simples é deixar o próprio pipeline da GPU fazer a projeção com recorte, o que leva naturalmente aos métodos com o frustum da luz.</p>
+
+<figure class="fig"><img src="img/ap-antissombra.webp" alt="À esquerda, luz acima do cubo e sombra correta; à direita, luz abaixo do topo do cubo e sombra projetada do lado errado" loading="lazy"><figcaption>Sombra correta, com a luz acima do objeto (esquerda), e antissombra, com a luz abaixo do vértice mais alto (direita).</figcaption></figure>
+
+<p>Sombras planares <em>suaves</em> exigem simular uma luz de área. O método de Heckbert e Herf amostra a luz com várias luzes pontuais, renderiza uma textura de sombra para cada uma (a luz como observador, o chão como plano distante do frustum) e tira a média. O resultado parece o que é, várias sombras duras sobrepostas, porque <var>n</var> passadas dão apenas <var>n</var> + 1 tons (com 4 luzes, um ponto pode ser iluminado por 0, 1, 2, 3 ou 4 delas: 0; 0,25; 0,5; 0,75; 1); para uma penumbra contínua são necessárias centenas de passadas, por isso o método serve mais como imagem de referência (<em>ground truth</em>). Mais barato é desfocar uma única sombra dura, como na <em>drop shadow</em>, mas um desfoque uniforme fica errado perto do ponto de contato, onde a sombra deveria ser nítida. Haines desenha as arestas da silhueta com um gradiente do escuro para o claro, o que cria penumbras plausíveis numa única passada, mas não fisicamente corretas: a penumbra deveria se estender também para <em>dentro</em> da silhueta, e por isso as umbras ficam grandes demais.</p>
+
+<figure class="fig"><img src="img/ap-heckbert-haines.webp" alt="Mesma cena de blocos com sombras suaves: à esquerda Heckbert e Herf, à direita Haines com umbras maiores" loading="lazy"><figcaption>Heckbert e Herf com 256 passadas (esquerda) e Haines em uma passada (direita): repare nas umbras grandes demais da porta e da janela.</figcaption></figure>
+
+<p>Para receptores curvos, a ideia se estende com uma <em>textura projetiva</em>: renderiza-se o oclusor em preto sobre fundo branco, do ponto de vista da luz, e projeta-se essa imagem sobre os receptores como um projetor de cinema, calculando as coordenadas de textura pela mesma matemática do shadow mapping. As limitações são sérias: a aplicação precisa saber quem é oclusor e quem é receptor; o receptor tem de estar mais longe da luz que o oclusor, senão a sombra é "projetada para trás"; e um oclusor não consegue sombrear a si mesmo. Shadow volumes e shadow maps não têm nenhuma dessas restrições. A mesma máquina de projeção serve para os <em>gobos</em> (cookie textures): texturas pré-construídas, como um círculo para um spot ou listras para uma persiana, multiplicadas pela textura de sombra; um texel de persiana a 0,2 com sombra 1,0 deixa passar 0,2 da luz, e um texel aberto (1,0) num ponto ocluído (0) dá 0.</p>
+
 <h2 id="volumes">Shadow volumes</h2>
 
 <p>Os shadow volumes foram propostos por Frank Crow em 1977 e se popularizaram com Doom 3, em 2004–2005, cujas sombras duras e precisas viraram marca do jogo. A ideia geométrica é simples: para cada triângulo (na prática, para as arestas da silhueta do objeto vista da luz), projetam-se suas arestas até o infinito na direção oposta à luz. O sólido resultante, uma pirâmide truncada que começa no oclusor e se estende para longe da fonte, é o <em>volume de sombra</em>. Qualquer ponto da cena que esteja dentro desse volume está na sombra.</p>
@@ -65,6 +95,8 @@
 <figure class="fig"><img src="img/sh-stencil.webp" alt="Diagrama de contagem do stencil: raios do olho cruzam faces frontais e traseiras de volumes de sombra" loading="lazy"><figcaption>Contagem no stencil: cada face frontal cruzada soma 1, cada face traseira subtrai 1. Sobra um valor positivo quando a superfície está dentro de um volume.</figcaption></figure>
 
 <p>Esse método, conhecido como <em>z-pass</em>, falha quando a câmera está dentro de um volume de sombra: o raio já começa "dentro" e a contagem fica deslocada de uma unidade. A solução é o <em>z-fail</em>, também chamado de <em>Carmack's Reverse</em>: em vez de contar os fragmentos que passam no teste de profundidade, contam-se os que falham, incrementando nas faces traseiras e decrementando nas frontais. Contar o que está atrás da superfície, e não à frente, torna o resultado independente da posição da câmera, desde que os volumes sejam fechados com tampas (<em>caps</em>) na frente e no fundo. Outras melhorias citadas nos slides são gerar os volumes na GPU com o <em>geometry shader</em>, emitindo os triângulos da tampa frontal, das laterais e da tampa traseira; construir volumes a partir de malhas simplificadas; e usar <em>occlusion culling</em> para não criar volumes de objetos que não influenciam a imagem. Mesmo assim, o custo de rasterizar volumes enormes, que cobrem boa parte da tela várias vezes, é o motivo pelo qual a técnica perdeu espaço.</p>
+
+<figure class="fig"><img src="img/ap-zpass-zfail.webp" alt="Vista lateral de dois volumes de sombra com raios do olho até os pontos A, B e C e as contagens +1 e −1" loading="lazy"><figcaption>Contagem em vista lateral. Em vermelho, z-pass: faces cruzadas <em>antes</em> da superfície visível. Em azul, z-fail: faces cruzadas <em>depois</em> dela, até as tampas traseiras. As duas contagens dão o mesmo resultado para A, B e C; só o z-fail continua certo se o olho estiver dentro de um volume.</figcaption></figure>
 
 <h2 id="map">Shadow mapping</h2>
 
@@ -226,9 +258,75 @@ if (shadowCoord.z - 0.005 &lt;= depth) visibility += 0.25;</code></pre>
 	<img src="img/sh-bleeding.webp" alt="Bule projetando sombra com light bleeding na borda" loading="lazy">
 </div><figcaption>Shadow map, PCF bilinear e VSM (esquerda); light bleeding no VSM (direita).</figcaption></figure>
 
-<h2 id="industria">O que a indústria usa</h2>
+<div class="exam"><strong>Prova 2 de 2025 (<a href="prova2-2025.html#q3">ver a prova resolvida</a>)</strong>
+<p>A questão 3 pede um algoritmo de sombra suave sem o custo de muitas amostras do PCF: o VSM, com os momentos, a desigualdade de Chebyshev, o light bleeding e as suas soluções.</p>
+</div>
+
+<h2 id="pcss">Penumbra variável (PCSS) e ESM</h2>
+
+<p>PCF e VSM produzem penumbras de largura <em>constante</em>, porque o tamanho da região filtrada é fixo. Isso parece errado onde o objeto toca o chão: na realidade, a sombra é nítida no ponto de contato e vai ficando mais suave à medida que o oclusor se afasta do receptor. O <em>Percentage-Closer Soft Shadows</em> (PCSS, Fernando, 2005) corrige isso estimando, para cada ponto, a que distância estão os oclusores. Em três passos: a <em>busca de oclusores</em> lê as profundidades numa região ao redor do ponto no shadow map e tira a média <var>d</var><sub>o</sub> das que estão mais perto da luz que o receptor (se não houver nenhuma, o ponto está iluminado e a conta acaba); a <em>estimativa da penumbra</em> calcula a largura a filtrar; e a <em>filtragem</em> aplica um PCF com essa largura.</p>
+
+<div class="eq"><var>w</var><sub>sample</sub> = <var>w</var><sub>light</sub> (<var>d</var><sub>r</sub> − <var>d</var><sub>o</sub>) / <var>d</var><sub>r</sub>, &nbsp;&nbsp; <var>w</var><sub>penumbra</sub> = <var>w</var><sub>light</sub> (<var>d</var><sub>r</sub> − <var>d</var><sub>o</sub>) / <var>d</var><sub>o</sub></div>
+
+<p>A fórmula sai de semelhança de triângulos: o "cone" que liga o receptor às bordas de uma luz de largura <var>w</var><sub>light</sub> tem largura zero no receptor e <var>w</var><sub>light</sub> na luz, a distância <var>d</var><sub>r</sub>; na profundidade do oclusor, a <var>d</var><sub>r</sub> − <var>d</var><sub>o</sub> do receptor, sua largura é <var>w</var><sub>light</sub>(<var>d</var><sub>r</sub> − <var>d</var><sub>o</sub>)/<var>d</var><sub>r</sub>, e é ali que um oclusor poderia esconder parte da luz.</p>
+
+<figure class="fig"><div class="pair">
+	<img src="img/ap-pcss-geom.webp" alt="Cone ligando o receptor à luz de largura w_light, cortado pelo oclusor na largura w_sample" loading="lazy">
+	<img src="img/ap-pcss.webp" alt="Três imagens de uma cena com bule: sombra dura com PCF, sombra suave de largura constante e PCSS" loading="lazy">
+</div><figcaption>A geometria do PCSS (esquerda) e o resultado (direita): sombra dura com um pouco de PCF, sombra suave de largura constante e PCSS, nítida onde os objetos tocam o chão.</figcaption></figure>
+
+<div class="ex"><strong>Exemplo resolvido: largura da penumbra</strong>
+<p>Luz de 0,5 m e receptor a <var>d</var><sub>r</sub> = 10 m. Com o oclusor encostado no receptor (<var>d</var><sub>o</sub> = 9,9 m), <var>w</var><sub>penumbra</sub> = 0,5·0,1/9,9 ≈ 0,005 m: sombra praticamente dura. A meio caminho (<var>d</var><sub>o</sub> = 5 m), 0,5·5/5 = 0,5 m. Perto da luz (<var>d</var><sub>o</sub> = 2 m), 0,5·8/2 = 2 m: sombra muito suave.</p>
+</div>
+
+<p>O ponto fraco do PCSS é o custo da busca de oclusores, que precisa ler uma área razoável do mapa. A variante da AMD, <em>Contact Hardening Shadows</em>, faz a busca em mipmaps do shadow map. Um truque útil é manter dois mipmaps, um com a profundidade mínima e outro com a máxima de cada região: se o receptor está além do máximo, todas as amostras são oclusores e o ponto está na sombra; se está aquém do mínimo, está iluminado; só no meio é preciso amostrar. E a hipótese central, de que a distância <em>média</em> dos oclusores estima bem a penumbra, quebra quando dois oclusores a distâncias muito diferentes (um poste e uma montanha) cobrem o mesmo pixel.</p>
+
+<p>Do lado dos mapas filtráveis, o problema que sobrou do VSM é o light bleeding. Um exemplo numérico mostra a causa. Se metade das amostras de uma região é um oclusor em <var>z</var> = 0,2 e metade é outro em <var>z</var> = 0,6, um receptor em <var>t</var> = 0,62 deveria estar totalmente na sombra; mas <var>M</var><sub>1</sub> = 0,4, <var>M</var><sub>2</sub> = 0,20, σ² = 0,04 e <var>p</var><sub>max</sub> = 0,04/(0,04 + 0,22²) ≈ 0,45: o VSM devolve 45% de luz onde deveria haver zero, porque a grande separação entre os oclusores infla a variância. O remapeamento com limiar ρ, <var>p</var>′ = clamp((<var>p</var><sub>max</sub> − ρ)/(1 − ρ), 0, 1), escurece esses vazamentos (com ρ = 0,5 o exemplo vira 0), mas também estreita as penumbras legítimas.</p>
+
+<figure class="fig"><img src="img/ap-bleeding.webp" alt="Bule com sombra VSM; um oclusor extra faz a luz vazar dentro da sombra do bule" loading="lazy"><figcaption>Light bleeding: um segundo oclusor, mais perto da luz, faz aparecer luz dentro da sombra do bule.</figcaption></figure>
+
+<p>A outra saída é aproximar o degrau da comparação (1 se a amostra está além do receptor, 0 se está à frente) por funções suaves, que podem ser filtradas. Os <em>Convolution Shadow Maps</em> usam uma série de Fourier: convergem para o degrau, mas exigem muitos termos e sofrem de <em>ringing</em>, oscilações que criam pequenos vazamentos logo além do oclusor. Os <em>Exponential Shadow Maps</em> (ESM) usam um único termo exponencial, <var>s</var> ≈ e<sup>−<var>c</var>(<var>t</var>−<var>z</var>)</sup> = e<sup>−<var>ct</var></sup>e<sup><var>cz</var></sup>, com <var>c</var> grande: o fator e<sup><var>cz</var></sup> depende só do oclusor, e é ele que se guarda e filtra. Com <var>c</var> = 80 e um oclusor 0,05 à frente do receptor, e<sup>−4</sup> ≈ 0,018, quase sombra; com <var>c</var> = 40 sobrariam 13,5% de luz vazando. Valores grandes de <var>c</var> podem estourar o ponto flutuante, por isso usam-se profundidades lineares. Pela qualidade melhor que a do VSM e pelo custo menor que o dos convolution maps, o ESM foi o que mais pegou dos três.</p>
+
+<figure class="fig"><img src="img/ap-esm-fourier.webp" alt="Gráficos: aproximação exponencial do degrau para c igual a 20 e 80, e série de Fourier com 2 e 6 termos oscilando" loading="lazy"><figcaption>A exponencial do ESM aproxima o degrau tanto melhor quanto maior <var>c</var> (esquerda); a série de Fourier converge, mas oscila perto do degrau (direita).</figcaption></figure>
+
+<div class="tbl"><table>
+<thead><tr><th>Técnica</th><th>O que faz</th><th>Vantagens</th><th>Limitações</th></tr></thead>
+<tbody>
+<tr><td>Filtragem linear</td><td>Interpola profundidades 2×2</td><td>Trivial</td><td>Não é correta; o resultado continua binário</td></tr>
+<tr><td>PCF</td><td>Compara várias amostras e filtra os resultados</td><td>Simples, robusto, aceita padrões aleatórios</td><td>Penumbra de largura constante; custo cresce com o núcleo</td></tr>
+<tr><td>PCSS</td><td>Busca de oclusores + PCF de largura variável</td><td>Penumbras plausíveis, nítidas no contato</td><td>Busca cara; falha com oclusores múltiplos</td></tr>
+<tr><td>VSM</td><td>Guarda <var>z</var> e <var>z</var>², usa Chebyshev</td><td>Uma amostra; penumbras grandes baratas</td><td>Light bleeding; precisão numérica</td></tr>
+<tr><td>Convolution SM</td><td>Coeficientes de Fourier</td><td>Converge ao resultado correto</td><td>Muitos termos; ringing</td></tr>
+<tr><td>ESM</td><td>Guarda e<sup><var>cz</var></sup></td><td>Menos vazamento; pouco armazenamento</td><td>Estouro numérico</td></tr>
+</tbody>
+<caption>Comparação das técnicas para suavizar sombras.</caption>
+</table></div>
+
+<h2 id="industria">O que a indústria usa: problemas e soluções</h2>
 
 <p>Os slides fecham com um resumo das escolhas práticas. Entre shadow volumes e shadow mapping, usa-se shadow mapping. Contra o aliasing perspectivo e os limites de resolução, prefere-se o cascaded shadow map aos mapas com deformação perspectiva. Para sombras duras com bordas suaves, usa-se PCF; para sombras muito suaves, VSM. Contra o light bleeding, ainda que com ressalvas, exponential shadow maps. E, para melhorar o resultado geral, oclusão ambiente, que aproxima a iluminação global, e efeitos em espaço de tela como profundidade de campo e motion blur, que ajudam a disfarçar artefatos de sombra.</p>
+
+<p>A apostila fecha a parte de sombras com um mapa de problemas e soluções, que é a melhor forma de revisar: diante de uma imagem com um artefato, identifique a causa e a correção.</p>
+
+<div class="tbl"><table>
+<thead><tr><th>Problema</th><th>Causa</th><th>Soluções</th></tr></thead>
+<tbody>
+<tr><td>Shadow acne (z-fighting)</td><td>Precisão numérica; uma amostra pontual representando a área do texel</td><td>Viés constante + por inclinação (<code>glPolygonOffset</code>); viés pelo plano do receptor; normal offset; second-depth</td></tr>
+<tr><td>Peter Panning / vazamento de luz</td><td>Viés grande demais</td><td>Reduzir ou limitar o viés; normal offset; objetos espessos</td></tr>
+<tr><td>Aliasing projetivo</td><td>Superfície quase paralela aos raios da luz</td><td>Mais resolução; PCF; viés por inclinação</td></tr>
+<tr><td>Aliasing perspectivo</td><td>Texels grandes perto do olho</td><td>Warping (PSM, LiSPSM, LogPSM); cascatas; SDSM</td></tr>
+<tr><td>Limites de resolução</td><td>Uma textura não cobre o mundo todo</td><td>Cascatas centradas no olho; ajuste do frustum da luz</td></tr>
+<tr><td>Precisão de profundidade</td><td>Profundidade perspectiva não linear; near/far frouxos</td><td>24 ou 32 bits; ajustar near/far; profundidade linear</td></tr>
+<tr><td>Shimmering (sombra tremendo)</td><td>Amostras da luz mudando a cada quadro</td><td>Encaixar o frustum na grade de texels (snapping)</td></tr>
+<tr><td>Transição entre cascatas</td><td>Mudança brusca de resolução</td><td>Sobreposição e mistura; dithering</td></tr>
+<tr><td>Bordas serrilhadas</td><td>Teste binário</td><td>Filtragem linear, PCF, VSM, ESM</td></tr>
+<tr><td>Penumbra de largura fixa</td><td>Núcleo de filtro constante</td><td>PCSS</td></tr>
+<tr><td>Light bleeding</td><td>Vários oclusores na região filtrada (VSM)</td><td>Limiar com remapeamento; ESM</td></tr>
+<tr><td>Câmera dentro do volume</td><td>Falta a face de entrada (shadow volumes)</td><td>z-fail com tampas</td></tr>
+<tr><td>Custo imprevisível</td><td>Fill rate variável dos volumes</td><td>Silhuetas, malhas simplificadas, culling, ou trocar por shadow maps</td></tr>
+</tbody>
+<caption>Artefatos de sombra, suas causas e soluções.</caption>
+</table></div>
 
 <h2 id="lanterna">Questão de prova: a lanterna</h2>
 

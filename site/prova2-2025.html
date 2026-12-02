@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<title>Prova 2 de 2025 · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html" aria-current="page">Provas</a>
+</nav></header>
+<main>
+<article class="book">
+<p class="small muted" style="font-family:var(--sans);margin-bottom:4px"><a href="provas.html">Provas</a></p>
+<h1>Prova 2 de 2025, resolvida</h1>
+
+<nav class="toc panel"><strong>Questões</strong><ol>
+	<li><a href="#q1">Questão 1: de correr para andar no MD2</a></li>
+	<li><a href="#q2">Questão 2: o reflexo na lataria do carro</a></li>
+	<li><a href="#q3">Questão 3: sombras suaves com VSM</a></li>
+	<li><a href="#q4">Questão 4: a cidade que aparece em 0,3 segundo</a></li>
+	<li><a href="#balanco">Balanço da folha respondida</a></li>
+</ol></nav>
+
+<p>A prova veio fotografada junto com as respostas manuscritas de uma aluna. Ela cobre animação (questão 1), mapeamento de ambiente (questão 2), sombras (questão 3) e modelagem com nível de detalhe (questão 4), e confirma o padrão da Prova 1: nenhuma pergunta de definição; todas mostram uma imagem ou situação e pedem o porquê e o como. O enunciado da questão 3 não aparece nas fotos, só a resposta, então ele foi reconstruído a partir dela. Para cada questão há o enunciado, uma resolução completa e uma avaliação da resposta da folha: o que está certo, o que está errado e o que faltou.</p>
+
+<h2 id="q1">Questão 1: de correr para andar no MD2</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Considere um personagem animado que utiliza o formato MD2 (baseado em keyframes por vértice) onde o processo da figura é aplicado. Durante a execução do sistema, o personagem desacelera progressivamente, exigindo uma transição suave entre as duas animações. Explique detalhadamente: (1) como ocorre a interpolação temporal dentro de uma única animação; (2) como deve ser feita a transição suave entre duas animações distintas; (3) como o processo seria diferente caso o modelo utilizasse skinning com hierarquia de ossos.</p>
+</div>
+
+<figure class="fig"><img src="img/p2-2025-md2.webp" alt="Personagem em quadros de correr e de andar, com os parâmetros t_r e t_w e as interpolações v_correr(t_r) e v_andar(t_w)" loading="lazy"><figcaption>A figura da questão: cada animação tem o seu quadro atual, o próximo quadro e o seu próprio parâmetro de interpolação, <var>t</var><sub>r</sub> para correr e <var>t</var><sub>w</sub> para andar.</figcaption></figure>
+
+<h3>1. A interpolação dentro de uma animação</h3>
+
+<p>No MD2, cada quadro-chave guarda a posição de <em>todos</em> os vértices da malha (comprimida em bytes, com um fator de escala e uma translação por quadro), e cada animação, como "correr" ou "andar", é uma faixa de quadros do arquivo. O arquivo tem poucos quadros por segundo (os modelos do Quake usavam cerca de 10), e os quadros intermediários são calculados a cada renderização. Para isso, o motor mantém o tempo decorrido desde o quadro atual, acumulando o delta time de cada quadro de tela, e o converte num parâmetro entre 0 e 1: <var>t</var> = tempo decorrido / duração de um quadro do clipe. Com esse <var>t</var>, cada vértice é interpolado linearmente entre a sua posição no quadro atual e no próximo,</p>
+
+<div class="eq"><var>v</var>(<var>t</var>) = <var>v</var><sub>k</sub> + <var>t</var> (<var>v</var><sub>k+1</sub> − <var>v</var><sub>k</sub>)</div>
+
+<p>e o mesmo se faz com as normais, renormalizando o resultado. Quando <var>t</var> chega a 1, o quadro atual passa a ser o próximo, desconta-se uma duração de quadro do acumulador e, ao fim da faixa, volta-se ao primeiro quadro do ciclo. Como <var>t</var> vem do tempo real, e não da contagem de quadros de tela, a animação tem a mesma duração a 30 ou a 144 quadros por segundo. É isso que a figura mostra com <var>t</var><sub>r</sub> e <var>t</var><sub>w</sub>: cada animação tem o seu par de quadros e o seu próprio relógio.</p>
+
+<h3>2. A transição de correr para andar</h3>
+
+<p>Trocar de animação de uma vez faria o personagem "saltar" de uma pose para outra. A transição suave é uma segunda interpolação, por cima da primeira. Durante a transição, as duas animações continuam tocando, cada uma com o seu relógio: calcula-se <var>v</var><sub>correr</sub>(<var>t</var><sub>r</sub>) e <var>v</var><sub>andar</sub>(<var>t</var><sub>w</sub>) como no item anterior, e mistura-se o resultado, vértice a vértice, com um peso α que vai de 0 a 1:</p>
+
+<div class="eq"><var>v</var> = (1 − α) <var>v</var><sub>correr</sub>(<var>t</var><sub>r</sub>) + α <var>v</var><sub>andar</sub>(<var>t</var><sub>w</sub>)</div>
+
+<p>O peso pode crescer com o tempo, α = tempo de transição decorrido / duração da transição (de preferência passado por uma curva de slow in/slow out), ou, como o enunciado diz que o personagem desacelera progressivamente, pode acompanhar a velocidade: α = (<var>v</var><sub>max</sub> − <var>v</var>)/(<var>v</var><sub>max</sub> − <var>v</var><sub>min</sub>), 0 na velocidade de corrida e 1 na de caminhada. Dois cuidados completam a resposta. Os ciclos precisam estar <em>sincronizados</em>: se o pé esquerdo estiver à frente na corrida e atrás na caminhada, a média cruza as pernas; por isso a caminhada começa na mesma fase do ciclo em que a corrida está (mesma fração do ciclo, e não o mesmo número de quadro), e as velocidades de reprodução podem ser ajustadas para que os passos coincidam, como faz o <code>crossFadeTo(…, warp = true)</code> do Three.js. E a mistura só é possível porque as duas animações são do mesmo modelo, com os mesmos vértices na mesma ordem. O custo é ler quatro posições por vértice (dois quadros de cada clipe) em vez de duas.</p>
+
+<h3>3. O que muda com skinning</h3>
+
+<p>Com skinning, a animação deixa de guardar vértices e passa a guardar as transformações das juntas de um esqueleto hierárquico, normalmente translação, rotação em quatérnio e escala por keyframe. A interpolação do item 1 passa a ser feita <em>por junta</em>: LERP na translação e na escala, SLERP (ou NLERP) na rotação. Depois, percorre-se a hierarquia multiplicando as matrizes locais pelas dos pais (girar o ombro leva braço e mão junto), monta-se a paleta de matrizes de skinning com as inversas de bind, e o vertex shader deforma cada vértice pela soma ponderada das matrizes das suas juntas, <var>v</var>′ = Σ <var>w</var><sub>j</sub> <var>M</var><sub>j</sub> <var>B</var><sub>j</sub><sup>−1</sup> <var>v</var>. A transição do item 2 também passa a ser por junta, q = SLERP(<var>q</var><sub>correr</sub>, <var>q</var><sub>andar</sub>, α), com dezenas de juntas em vez de milhares de vértices. As vantagens: muito menos memória (umas dezenas de juntas por keyframe, contra todos os vértices); rotações interpoladas de verdade, enquanto a interpolação linear de posições move os vértices em linha reta e encurta membros que giram entre dois quadros; mistura de clipes por partes do corpo (correr com as pernas e atirar com os braços); e o mesmo esqueleto serve para vários clipes e até vários modelos. O preço é mais cálculo por quadro (hierarquia e soma ponderada no shader) e os artefatos do linear blend skinning em torções fortes.</p>
+
+<div class="ex"><strong>A resposta da folha</strong>
+<p><b>Item 1, parcial.</b> Está certo que se calculam os quadros intermediários por interpolação (linear ou spline) entre keyframes, mas falta o essencial do "temporal": como <var>t</var> sai do tempo decorrido (delta time) e da duração de um quadro, que a interpolação é feita vértice a vértice e como o quadro avança quando <var>t</var> chega a 1.</p>
+<p><b>Item 2, parcial.</b> A fórmula <var>V</var> = <var>V</var><sub>A</sub> + <var>t</var>(<var>V</var><sub>B</sub> − <var>V</var><sub>A</sub>) entre a pose de correr e a de andar é a ideia certa, mas o parâmetro foi descrito como "o tempo entre quadros", quando deveria ser o peso da transição (α), independente dos <var>t</var><sub>r</sub> e <var>t</var><sub>w</sub> de cada clipe. A folha mistura os termos de morph target ("estado base" e "target") e não diz que as duas animações continuam tocando durante a transição, nem fala da sincronização dos passos.</p>
+<p><b>Item 3, bom.</b> Hierarquia de ossos com relação pai-filho, matriz por osso multiplicada pela dos pais, pesos compartilhados no cotovelo que deixam os vértices "no meio" (a pele esticando), mais custo computacional e a possibilidade de misturar animações (correr e atirar): tudo correto. Faltou dizer que a interpolação passa a ser das rotações das juntas (quatérnios e SLERP) e que é aí que está a diferença principal em relação ao MD2. O "não acontecer o vertex swimming" é defensável se explicado: a interpolação linear de posições faz os vértices andarem em linha reta e "nadarem" (e a quantização em bytes do MD2 os faz tremer), o que o esqueleto evita.</p>
+</div>
+
+<h2 id="q2">Questão 2: o reflexo na lataria do carro</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Você está desenvolvendo um sistema de visualização 3D em tempo real para um showroom virtual de veículos. Você deseja o efeito que está na imagem abaixo na lataria do veículo. Você deve fornecer duas soluções, uma com foco em performance, outra em realismo. Para cada uma delas, você deve detalhar: como matematicamente funciona a solução; onde no pipeline gráfico é realizada cada etapa do processo, incluindo a quantidade de shaders a serem executados e sua ordem; o peso computacional (seja na CPU ou GPU) do algoritmo.</p>
+</div>
+
+<figure class="fig"><img src="img/p2-2025-carro.webp" alt="Lateral de um carro escuro refletindo árvores e nuvens na lataria curva" loading="lazy"><figcaption>O efeito pedido: a lataria curva reflete o céu e as árvores ao redor.</figcaption></figure>
+
+<p>O efeito é um reflexo especular do ambiente numa superfície <em>curva</em>. Isso descarta a técnica de espelhos planos com stencil, que só vale para superfícies planas, e aponta para o <a href="ambiente.html">mapeamento de ambiente</a>. As duas soluções usam a mesma matemática; a diferença é de onde vem o mapa.</p>
+
+<h3>A matemática comum</h3>
+
+<p>Em cada fragmento da lataria, com a normal unitária <var>n</var> e o vetor unitário <var>v</var> do ponto para a câmera, calcula-se o vetor refletido <var>r</var> = 2(<var>n</var>·<var>v</var>)<var>n</var> − <var>v</var> (em GLSL, <code>reflect(-v, n)</code>) e lê-se o cube map na direção <var>r</var>: a face é a da componente de maior módulo de <var>r</var>, e as coordenadas na face são as outras duas divididas por ela. A cor refletida é ponderada pelo termo de Fresnel de Schlick, <var>F</var> = <var>F</var><sub>0</sub> + (1 − <var>F</var><sub>0</sub>)(1 − <var>n</var>·<var>v</var>)<sup>5</sup>, que deixa o reflexo fraco quando se olha a lataria de frente e forte em ângulos rasantes, exatamente como na foto, e misturada com a cor da pintura: <var>c</var> = (1 − <var>F</var>) <var>c</var><sub>pintura</sub> + <var>F</var> <var>c</var><sub>ambiente</sub>(<var>r</var>), somando o brilho especular das luzes. Um normal map com ruído fino ("casca de laranja") deixa o reflexo levemente ondulado, como numa pintura real.</p>
+
+<h3>Solução com foco em performance: cube map estático</h3>
+
+<p>O cube map do showroom é gerado uma única vez, fora do laço de renderização: seis fotos do ambiente real, um panorama convertido ou seis renderizações da cena com campo de visão de 90°, feitas no carregamento. A cada quadro há <b>uma única passada</b> e <b>dois shaders</b>. O vertex shader transforma o vértice para o espaço de recorte e passa ao fragment shader a posição e a normal em espaço do mundo (a normal pela matriz normal, a inversa transposta da model). O fragment shader normaliza a normal interpolada, calcula <var>v</var>, <var>r</var> e <var>F</var>, faz uma leitura no <code>samplerCube</code> e combina com a pintura. O custo é praticamente o de uma textura a mais por pixel da lataria; a CPU não faz nada além de um draw call, e a memória é a das seis faces. A limitação vem da hipótese do ambiente no infinito: o reflexo não muda quando algo se move no showroom, não tem paralaxe correta para objetos próximos e o carro não reflete a si mesmo (o retrovisor na porta, por exemplo).</p>
+
+<h3>Solução com foco em realismo: cube map dinâmico (ou ray tracing)</h3>
+
+<p>Para o reflexo acompanhar a cena, o cube map é <b>renderizado a cada quadro</b> a partir do centro do carro. São sete passadas por quadro: seis para as faces (câmera no centro do carro, campo de visão de 90°, proporção 1, olhando para ±<var>x</var>, ±<var>y</var>, ±<var>z</var>, desenhando a cena sem o próprio carro num framebuffer cuja cor é a face do cube map), cada uma executando os vertex e fragment shaders normais da cena; opcionalmente a geração de mipmaps do cube map, para reflexos borrados em pinturas mais foscas; e a sétima, a renderização da câmera com o shader de reflexão descrito acima. O peso é alto: a geometria da cena é processada sete vezes e a CPU emite sete vezes mais draw calls; na GPU, somam-se o preenchimento de seis faces de <var>N</var>×<var>N</var> pixels. Reduz-se o custo com faces pequenas (256²), atualizando uma ou duas faces por quadro, ou só quando algo se move. Mesmo dinâmico, o cube map continua tomando um único ponto de vista (o centro do carro), então objetos muito próximos ficam com paralaxe aproximada. O máximo de realismo vem do <b>ray tracing</b> dos reflexos: no fragment (ou num shader de raios), traça-se o raio <var>r</var> a partir do ponto da lataria e sombreia-se o que ele atinge, o que dá paralaxe exata e autorreflexos, ao custo de um raio (ou mais) por pixel, viável só com hardware de ray tracing.</p>
+
+<div class="ex"><strong>A resposta da folha</strong>
+<p><b>Em grande parte errada.</b> A folha indica "textura estática" como a solução mais performática e menos realista, o que está na direção certa (é o cube map estático), mas não a desenvolve. A solução detalhada é a do espelho plano com stencil: renderizar a cena, criar a máscara da superfície reflexiva no stencil, limpar o depth buffer, desenhar o mundo refletido só na área do stencil e fazer o blending. Esses passos estão corretos <em>para um espelho plano</em> (faltariam a matriz de reflexão, o culling invertido e o plano de recorte), mas a lataria é curva, e uma única matriz de reflexão não serve para ela. As observações sobre o z-buffer (0 perto, 1 longe; limpar com <code>glClear(GL_DEPTH_BUFFER_BIT)</code> entre passadas) estão certas, mas não respondem ao que foi pedido. Faltaram a matemática do vetor refletido e do Fresnel, a contagem e a ordem dos shaders e o custo de cada solução.</p>
+</div>
+
+<h2 id="q3">Questão 3: sombras suaves com VSM</h2>
+
+<div class="exam"><strong>Enunciado (reconstruído)</strong>
+<p>O enunciado não aparece nas fotos. Pela resposta, a questão pedia um algoritmo para obter sombras suaves (penumbras) no shadow mapping sem o custo de muitas amostras do PCF, com o seu funcionamento, os seus problemas e as suas soluções.</p>
+</div>
+
+<p>O algoritmo é o <a href="sombras.html#suave">Variance Shadow Map</a>. Na passada da luz, em vez de uma só profundidade, gravam-se dois momentos por texel: <var>z</var> e <var>z</var>². Como médias de momentos continuam significativas (ao contrário da média de resultados 0 ou 1 de uma comparação), esse mapa pode ser desfocado e filtrado como qualquer textura: desfoque gaussiano separável, mipmaps, summed-area tables, MSAA. Na passada da câmera, uma única leitura filtrada na posição do fragmento dá a média <var>M</var><sub>1</sub> e a média dos quadrados <var>M</var><sub>2</sub> da vizinhança, de onde sai a variância σ² = <var>M</var><sub>2</sub> − <var>M</var><sub>1</sub>². Com <var>t</var> a profundidade do fragmento em relação à luz: se <var>t</var> ≤ <var>M</var><sub>1</sub>, o ponto está iluminado; senão, a desigualdade de Chebyshev dá um limite superior para a fração iluminada, <var>p</var><sub>max</sub> = σ²/(σ² + (<var>t</var> − <var>M</var><sub>1</sub>)²), usado como visibilidade. Na borda de uma sombra, a variância cresce e <var>p</var><sub>max</sub> decai suavemente, criando a penumbra. A vantagem sobre o PCF é que a largura da penumbra depende do tamanho do desfoque, feito uma vez por texel do mapa, e não do número de amostras por pixel da tela: penumbras grandes saem baratas.</p>
+
+<p>O problema principal é o <em>light bleeding</em>: quando dois oclusores a profundidades muito diferentes caem na mesma região filtrada, a variância fica grande demais e <var>p</var><sub>max</sub> devolve luz onde deveria haver sombra total (metade em 0,2 e metade em 0,6, receptor em 0,62: 45% de luz em vez de 0). As soluções são: o remapeamento com limiar, <var>p</var>′ = clamp((<var>p</var><sub>max</sub> − ρ)/(1 − ρ), 0, 1), que zera porcentagens baixas mas estreita as penumbras; e trocar a representação do degrau por funções suaves, como os Convolution Shadow Maps (série de Fourier, com ringing) e os Exponential Shadow Maps (guardam e<sup><var>cz</var></sup>, com menos vazamento). Há ainda o problema numérico de subtrair dois números grandes e parecidos em <var>M</var><sub>2</sub> − <var>M</var><sub>1</sub>², resolvido com texturas de ponto flutuante.</p>
+
+<div class="ex"><strong>A resposta da folha</strong>
+<p><b>Boa, a melhor da prova.</b> Está certo: o VSM guarda <var>z</var> e <var>z</var>², de onde sai a variância (quão "espalhadas" estão as profundidades); o mapa é desfocado em vez de se fazerem vários lookups como no PCF; estima-se a probabilidade de o pixel estar na sombra, criando penumbras suaves; o light bleeding é o problema; a correção por limiar resolve o vazamento à custa de sombras mais duras; e as evoluções são os Convolution Shadow Maps (Fourier) e os Exponential Shadow Maps, que guardam a exponencial da profundidade. Uma imprecisão: o limiar não é aplicado à variância ("se a variância for muito alta, forçar a sombra") e sim a <var>p</var><sub>max</sub>, remapeando os valores baixos para zero. Faltou escrever a fórmula de Chebyshev e a condição <var>t</var> ≤ <var>M</var><sub>1</sub>, que dariam a resposta completa. Atenção à sigla: aqui "CSM" é <em>Convolution</em> Shadow Map, não Cascaded.</p>
+</div>
+
+<h2 id="q4">Questão 4: a cidade que aparece em 0,3 segundo</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Você está desenvolvendo um sistema de visualização 3D em tempo real para simulação urbana interativa. Como a taxa de quadros deve estar sempre constante, ao se movimentar a câmera para uma nova área a primeira figura é exibida. Depois de 0,3 segundo, a imagem se torna como na segunda. (1) Explique que técnica foi empregada e o funcionamento da mesma. (2) Considerando apenas a modelagem como solução, como garantir uma transição mais suave entre a imagem 1 e a imagem 2?</p>
+</div>
+
+<figure class="fig"><div class="pair">
+	<img src="img/p2-2025-cesium1.webp" alt="Cidade com prédios em blocos borrados, chão sem detalhes e sem árvores" loading="lazy">
+	<img src="img/p2-2025-cesium2.webp" alt="A mesma cidade com prédios detalhados, ruas e árvores" loading="lazy">
+</div><figcaption>Imagem 1 (logo após mover a câmera) e imagem 2 (0,3 s depois), no Cesium.</figcaption></figure>
+
+<h3>1. A técnica: nível de detalhe hierárquico com carregamento progressivo</h3>
+
+<p>É <a href="modelagem.html#malhas">nível de detalhe</a> (LOD), na forma usada para cidades e terrenos enormes: o LOD hierárquico com carregamento progressivo (<em>streaming</em>) dos 3D Tiles do Cesium. A cidade inteira não cabe na memória nem poderia ser desenhada com todo o detalhe a cada quadro, então ela é guardada como uma árvore de blocos (<em>tiles</em>), como uma quadtree ou octree: a raiz cobre uma área grande com uma versão grosseira (prédios como blocos simples, texturas de baixa resolução, sem árvores) e cada filho cobre uma parte menor com mais detalhe. Cada bloco traz o seu erro geométrico, e a cada quadro o motor calcula quantos pixels esse erro ocupa na tela, que cresce com o erro e diminui com a distância da câmera. Se passar de um limite (por exemplo, 16 pixels), o bloco precisa ser refinado e os seus filhos são pedidos.</p>
+
+<p>Quando a câmera vai para uma área nova, os filhos detalhados ainda não estão na memória e precisam ser lidos do disco ou da rede e enviados à GPU. Para manter a taxa de quadros constante, o motor <em>não espera</em> por eles: continua desenhando o nível grosseiro, que já está carregado, e faz o carregamento de forma assíncrona, limitando quanto processa por quadro. É a imagem 1. Quando os blocos finos chegam, cerca de 0,3 segundo depois, eles substituem os grosseiros: a imagem 2. A mesma lógica vale ao contrário, com blocos distantes ficando no nível grosseiro para economizar triângulos. A troca de uma vez entre os níveis é o "pulo" visível (<em>popping</em>) que a questão quer suavizar.</p>
+
+<h3>2. Uma transição mais suave só com modelagem</h3>
+
+<p>Ficando só na modelagem, a ideia é fazer com que cada troca de nível mude pouco, e que a mudança aconteça aos poucos. A primeira medida é ter mais níveis de detalhe, com diferenças menores entre níveis vizinhos, em vez de saltar direto do bloco grosseiro para o modelo final. A segunda é fazer os níveis grosseiros serem bons substitutos: a mesma silhueta e o mesmo volume dos prédios, com texturas cozidas (baking) do modelo detalhado, e árvores como impostores (billboards) em vez de ausentes, de modo que a imagem 1 já se pareça com a 2. A terceira é o LOD contínuo com <em>geomorphing</em>: as malhas são construídas por simplificação progressiva (colapsos de aresta), de modo que cada vértice do nível fino tenha uma posição correspondente na superfície do nível grosseiro; quando o nível fino chega, os seus vértices começam nessas posições e se movem até as finais ao longo de alguns décimos de segundo, interpolando linearmente. O detalhe "cresce" em vez de aparecer de repente.</p>
+
+<div class="ex"><strong>A resposta da folha</strong>
+<p><b>Item 1, errado no essencial.</b> A folha chama a técnica de "frame skipping intencional (LOD)" e descreve o laço com passo de tempo fixo: medir o delta time desde a última atualização, somá-lo a um acumulador e executar a lógica em passos de 0,016 s. Essa descrição está correta, mas é de outro assunto (a animação independente da taxa de quadros), e frame skipping significa pular renderizações para a lógica não atrasar, o contrário do que a imagem mostra. A palavra LOD aparece, mas sem a explicação do que muda na imagem (geometria e texturas mais simples, níveis escolhidos pela distância ou pelo erro na tela, carregamento progressivo). O "nível de detalhe temporal" (atualizar objetos distantes menos vezes) existe, mas não é o que a figura mostra.</p>
+<p><b>Item 2, parcial.</b> "Interpolar para inventar quadros intermediários" aponta, de longe, para o geomorphing, mas a resposta precisava dizer o que se interpola (as posições dos vértices entre os níveis de detalhe, não quadros de animação) e falar de mais níveis intermediários e de níveis grosseiros mais fiéis.</p>
+</div>
+
+<h2 id="balanco">Balanço da folha respondida</h2>
+
+<p>A resposta da questão 3 está praticamente completa; a da questão 1 acerta a ideia, mas é rasa nos itens 1 e 2; e as das questões 2 e 4 trocam o assunto por outro parecido: espelho plano com stencil no lugar de mapeamento de ambiente, passo de tempo fixo no lugar de nível de detalhe. É um padrão útil para estudar. Antes de escrever, identifique na imagem qual hipótese está em jogo (superfície curva ou plana? geometria que muda ou tempo que muda?) e só então escolha a técnica. E responda a todos os subitens pedidos: a questão 2 pedia explicitamente a matemática, a ordem dos shaders e o custo, e a folha não trouxe nenhum dos três.</p>
+
+<nav class="chapter-nav"><a href="provas.html">← Provas</a><a href="prova2-2024.html">Prova 2 de 2024 →</a></nav>
+</article>
+</main>
+</body>
+</html>
