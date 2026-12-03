@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<title>Imagem × problema · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html">Provas</a>
+</nav></header>
+<main>
+<article class="book">
+<p class="small muted" style="font-family:var(--sans);margin-bottom:4px">Revisão rápida</p>
+<h1>Imagem × problema</h1>
+<p class="lede">As figuras dos slides que mostram um problema e a sua solução, ou que comparam técnicas. Olhe a imagem, responda de cabeça e abra a resposta.</p>
+
+<nav class="toc panel"><strong>Assuntos</strong><ol>
+	<li><a href="#sombras">Sombras</a></li>
+	<li><a href="#ambiente">Reflexos, relevo e espelhos</a></li>
+	<li><a href="#animacao">Animação</a></li>
+	<li><a href="#modelagem">Modelagem</a></li>
+	<li><a href="#gltf">glTF e content pipeline</a></li>
+</ol></nav>
+
+<!-- ============================ SOMBRAS ============================ -->
+<h2 id="sombras">Sombras</h2>
+
+<div class="iq">
+<figure class="fig"><img src="img/sh-umbra.webp" alt="Cubo iluminado por uma luz de área, com umbra e penumbra marcadas" loading="lazy" style="max-width:min(420px,100%)"></figure>
+<p class="q">Sombra dura × sombra suave: de onde vem a penumbra?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>Luz pontual gera só <b>umbra</b>, a sombra dura. Uma luz de área gera, além dela, a <b>penumbra</b>, a região onde só parte da luz fica escondida. A penumbra cresce com o tamanho da luz e com a distância entre o oclusor e o receptor.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/sh-volume2d.webp" alt="Vista lateral de um volume de sombra com raios do olho" loading="lazy" style="max-width:min(420px,100%)"></figure>
+<p class="q">Shadow volume: como a contagem decide a sombra? E se o olho estiver dentro do volume?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>No <b>z-pass</b>, conta-se, no stencil, +1 para cada face frontal do volume e −1 para cada face traseira entre o olho e o ponto. Se o resultado for diferente de 0, o ponto está na sombra. Com o olho dentro do volume, a contagem já começa errada. A solução é o <b>z-fail</b> (Carmack's reverse), que conta as faces <em>atrás</em> do ponto (as que falham no teste de profundidade), com os volumes fechados por tampas. O custo do método varia com a cena (muito fill rate).</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/sh-vis-verde.webp" alt="Cena de esferas em que as áreas verdes coincidem com o shadow map" loading="lazy" style="max-width:min(360px,100%)"></figure>
+<p class="q">O que significam as áreas verdes e as não verdes?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>Verde é onde a distância do ponto até a luz é igual à profundidade guardada no shadow map, ou seja, o ponto é o mais próximo da luz e está <b>iluminado</b>. Onde não é verde, há algo mais perto da luz, e o ponto está <b>na sombra</b>.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><div class="pair">
+	<img src="img/sh-acne1.webp" alt="Cubos com listras de autossombreamento" loading="lazy">
+	<img src="img/sh-acne2.webp" alt="Chão e cubos com listras finas por toda parte" loading="lazy">
+</div></figure>
+<p class="q">De onde vêm essas listras e como tirar?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>É <b>shadow acne</b> (autossombreamento, aliasing projetivo). Cada texel guarda uma única profundidade, então, numa superfície inclinada em relação à luz, parte dos pixels fica "atrás" da sua própria profundidade e se sombreia. O pior caso é a superfície quase paralela aos raios da luz. A solução é o <b>depth bias</b> (constante + proporcional à inclinação, o slope-scale), e também ajudam mais precisão de profundidade, near/far justos e renderizar só as faces traseiras.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/sh-bias-extremos.webp" alt="Elefante com sombra em duas configurações de bias" loading="lazy" style="max-width:min(460px,100%)"></figure>
+<p class="q">À esquerda e à direita, o bias está errado de formas opostas. Quais?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p><b>Pouco bias</b>: acne (z-fighting) sobre a superfície. <b>Muito bias</b>: a sombra se descola do objeto e a luz vaza na base (light leaking, "Peter Panning"). A solução é o bias pela inclinação (slope-scale, <code>glPolygonOffset</code>), que dá pouco bias onde a superfície encara a luz e mais onde ela está inclinada.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><div class="trio">
+	<img src="img/sh-res512.webp" alt="Sombra de árvore em blocos" loading="lazy">
+	<img src="img/sh-res1024.webp" alt="Sombra de árvore média" loading="lazy">
+	<img src="img/sh-res2048.webp" alt="Sombra de árvore nítida" loading="lazy">
+</div></figure>
+<p class="q">O que muda entre as três, e qual o preço?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>A <b>resolução do shadow map</b> (512, 1024, 2048). Mais resolução tira os blocos, mas custa memória e fill rate, e ainda assim não resolve o aliasing perspectivo perto da câmera.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/sh-persp.webp" alt="Luz de cima, árvores e câmera: sombra okay longe e aliased perto" loading="lazy" style="max-width:min(460px,100%)"></figure>
+<p class="q">Por que a sombra fica boa longe da câmera e em blocos perto dela?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>É o <b>aliasing perspectivo</b>. Os texels do shadow map têm o mesmo tamanho no mundo todo, mas, perto da câmera, um texel cobre muitos pixels da tela. A solução é pôr mais texels perto do olho: <b>warping</b> (PSM, LiSPSM, LogPSM) ou <b>cascatas</b> (CSM).</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/sh-logpsm.webp" alt="Mesma cena com sombra em blocos, sombra melhor e sombra lisa" loading="lazy"></figure>
+<p class="q">Mesma cena com shadow map padrão, LiSPSM e LogPSM. O que cada uma faz?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p><b>Padrão</b>: blocos grandes perto da câmera. <b>LiSPSM</b>: aplica uma perspectiva no espaço da luz antes de renderizar o shadow map, dando mais resolução perto do olho; melhora, mas ainda serrilha. <b>LogPSM</b>: perspectiva + transformação logarítmica, com erro quase constante em toda a distância. É o melhor resultado, mas exige rasterização logarítmica, que o hardware não tem.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><div class="pair">
+	<img src="img/sh-csm-split.webp" alt="Frustum dividido em partes com amostragem colorida" loading="lazy">
+	<img src="img/sh-csm.webp" alt="Cena colorida por cascata" loading="lazy">
+</div></figure>
+<p class="q">Cascaded Shadow Maps: o que as cores mostram?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>O frustum da câmera é dividido em fatias pela profundidade, e cada fatia (cor) tem o seu próprio shadow map. As fatias perto do olho são pequenas e as distantes são grandes, então a densidade de texels é alta perto e baixa longe. É a técnica mais usada em jogos para luz direcional (sol). O custo é renderizar vários mapas, e a transição entre cascatas pode aparecer.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/sh-sdsm.webp" alt="Rua colorida por cascata com partições fixas e com partições ajustadas" loading="lazy"></figure>
+<p class="q">CSM padrão × Sample Distribution Shadow Maps: qual a diferença?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>No CSM padrão, as partições são fixas (escolhidas para vistas típicas). No <b>SDSM</b>, elas são calculadas a cada quadro a partir das profundidades realmente visíveis, então nenhuma cascata é gasta com espaço vazio e a resolução fica onde há geometria.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><div class="pair">
+	<img src="img/sh-res1024.webp" alt="Sombra de árvore sem filtragem" loading="lazy">
+	<img src="img/sh-linear.webp" alt="Sombra de árvore com filtragem linear" loading="lazy">
+</div></figure>
+<p class="q">Sem e com filtragem linear no shadow map: o que melhora?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>Com filtragem linear, o hardware compara as 4 amostras vizinhas e interpola os resultados, o que suaviza os degraus da borda. Não é uma penumbra de verdade, só uma borda menos serrilhada. Para sombras suaves, usa-se PCF.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><div class="pair">
+	<img src="img/sh-pcf16.webp" alt="Sombra com PCF 4x4" loading="lazy">
+	<img src="img/sh-pcf-rand.webp" alt="Sombra com PCF de 12 amostras aleatórias" loading="lazy">
+</div></figure>
+<p class="q">PCF 4×4 em grade × 12 amostras aleatórias: qual a diferença?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>O <b>PCF</b> faz o teste de profundidade em várias amostras vizinhas e tira a média dos resultados (0 ou 1), obtendo uma fração de luz. Em grade regular, aparecem faixas (padrão repetido). Com deslocamentos aleatórios (disco de Poisson), o padrão vira ruído, que o olho aceita melhor, com menos amostras. O custo cresce com o número de amostras e com o tamanho da penumbra.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/sh-vsm-comp.webp" alt="Mesma cena com shadow map, PCF bilinear e VSM" loading="lazy" style="max-width:min(420px,100%)"></figure>
+<p class="q">Shadow map × PCF bilinear × VSM: qual a diferença?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>O <b>shadow map</b> puro é duro e serrilhado. O <b>PCF</b> suaviza, mas precisa de muitas amostras por pixel para uma penumbra larga. O <b>VSM</b> guarda <var>z</var> e <var>z</var>², que podem ser desfocados como qualquer textura, e usa Chebyshev (<var>p</var> = σ²/(σ² + (<var>t</var> − <var>M</var><sub>1</sub>)²)). A penumbra é larga e o custo é constante, independente do tamanho do filtro.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/sh-bleeding.webp" alt="Bule com luz vazando dentro da sombra" loading="lazy" style="max-width:min(380px,100%)"></figure>
+<p class="q">Que defeito do VSM aparece aqui, e como corrigir?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p><b>Light bleeding</b>: com dois oclusores a profundidades muito diferentes, a variância fica grande e a desigualdade de Chebyshev deixa a luz vazar dentro da sombra. As correções são cortar os valores baixos (<var>p</var>′ = clamp((<var>p</var> − ρ)/(1 − ρ), 0, 1)), o que endurece a sombra, ou trocar por ESM ou Convolution Shadow Maps.</p></details>
+</div>
+
+<!-- ============================ AMBIENTE ============================ -->
+<h2 id="ambiente">Reflexos, relevo e espelhos</h2>
+
+<div class="iq">
+<figure class="fig"><img src="img/am-bules.webp" alt="Bule refletindo e bule refratando o ambiente" loading="lazy" style="max-width:min(420px,100%)"></figure>
+<p class="q">Os dois bules usam o mapa de ambiente. Qual vetor cada um usa para ler o mapa?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>O <b>refletor</b> usa o vetor refletido <var>r</var> = 2(<var>n</var>·<var>v</var>)<var>n</var> − <var>v</var>. O <b>transparente</b> usa o vetor refratado pela lei de Snell (<var>n</var><sub>1</sub> sen θ<sub>1</sub> = <var>n</var><sub>2</sub> sen θ<sub>2</sub>). Em geral, só a primeira refração é calculada, porque a segunda é cara. O mapa de ambiente supõe que o ambiente está muito longe, então não há paralaxe nem autorreflexo.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/am-sphere-interp.webp" alt="Sphere map interpolado corretamente e linearmente" loading="lazy" style="max-width:min(380px,100%)"></figure>
+<p class="q">Por que o "Linear" saiu errado no sphere map?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>O sphere map é um mapeamento <b>não linear</b>, mas o rasterizador interpola as coordenadas de textura linearmente entre os vértices, e os texels lidos ficam errados. As soluções são calcular a coordenada por pixel, subdividir os polígonos ou usar cube map.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><div class="pair">
+	<img src="img/am-sphere.webp" alt="Sphere map: foto de uma esfera espelhada" loading="lazy">
+	<img src="img/am-cubo.webp" alt="Cube map desdobrado em seis faces" loading="lazy">
+</div></figure>
+<p class="q">Sphere map × cube map: prós e contras.</p>
+<details class="sheet"><summary>Resposta</summary>
+<p><b>Sphere map</b>: uma única imagem (a foto de uma esfera espelhada), mas vale para um só ponto de vista, tem amostragem muito desigual (pouca resolução na borda) e é não linear. <b>Cube map</b>: 6 faces, independente do ponto de vista, amostragem quase uniforme, suporte em hardware e fácil de gerar (6 fotos ou 6 renderizações com FOV de 90°). A face lida é a da maior componente de <var>r</var>.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/am-normalmap-jogo.webp" alt="Parede de jogo sem e com normal map" loading="lazy" style="max-width:min(460px,100%)"></figure>
+<p class="q">Sem e com normal map: o que muda, e o que continua igual?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>O normal map troca a normal por pixel (guardada no espaço tangente, TBN), então a iluminação mostra relevo sem adicionar geometria. A <b>silhueta</b> e as sombras do relevo continuam planas, porque a geometria não mudou. Para isso, é preciso displacement mapping.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/am-espelho-vaza.webp" alt="Dinossauro refletido aparecendo fora do espelho" loading="lazy" style="max-width:min(420px,100%)"></figure>
+<p class="q">O reflexo aparece fora do espelho. Por quê, e qual a solução?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>A cena refletida (desenhada com a matriz de reflexão) foi renderizada na tela inteira, sem nada que a limitasse à área do espelho. A solução é o <b>stencil buffer</b>: desenha-se o espelho marcando 1 no stencil e depois desenha-se a cena refletida só onde o stencil vale 1. Também é preciso um plano de recorte no espelho, para não refletir o que está atrás dele.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/am-espelho-stencil.webp" alt="Quarto com espelho e as máscaras do stencil" loading="lazy" style="max-width:min(460px,100%)"></figure>
+<p class="q">Quais são as passadas do espelho com stencil?</p>
+<details class="sheet"><summary>Resposta</summary>
+<ol>
+<li>Desenhar a cena sem o espelho.</li>
+<li>Desenhar o espelho só no stencil (cor desligada), marcando 1 onde ele passa no teste de profundidade.</li>
+<li>Limpar o Z na área do espelho e desenhar a cena refletida (<var>M</var><sub>espelho</sub> = <var>T</var>(<var>p</var>)<var>R</var>(<var>n</var>)<var>S</var>(1, 1, −1)<var>R</var><sup>−1</sup><var>T</var>(−<var>p</var>)) só onde o stencil vale 1.</li>
+</ol></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/am-recursivo.webp" alt="Dois espelhos frente a frente com reflexos recursivos" loading="lazy" style="max-width:min(380px,100%)"></figure>
+<p class="q">Como desenhar espelhos que se refletem?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>De forma recursiva: depois de desenhar o reflexo dentro de um espelho, desenham-se os espelhos que aparecem nesse reflexo, e assim por diante, com um limite de profundidade (cada nível é mais uma passada da cena). Desenhando a cena refletida primeiro, só com o Z-buffer, isso não é possível, então usa-se stencil.</p></details>
+</div>
+
+<!-- ============================ ANIMAÇÃO ============================ -->
+<h2 id="animacao">Animação</h2>
+
+<div class="iq">
+<figure class="fig"><img src="img/an-morph.webp" alt="Seis expressões de um rosto" loading="lazy" style="max-width:min(300px,100%)"></figure>
+<p class="q">Morph targets (animação por vértice): quando usar e qual o problema?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>São poses guardadas com a posição de todos os vértices e misturadas em tempo real. São bons para <b>rostos</b>, onde não há ossos. O problema é a <b>memória</b> (todos os vértices por pose) e o trabalho dos artistas. Para o corpo, usa-se esqueleto com skinning, como no caso do MD2.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/an-tanque.webp" alt="Tanque com torre e canhão" loading="lazy" style="max-width:min(380px,100%)"></figure>
+<p class="q">Como organizar o tanque para a torre girar levando o canhão?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>Com uma <b>hierarquia de frames</b>: o casco é a raiz, as rodas e a torre são filhas dele, e o canhão é filho da torre. A matriz de cada parte no mundo é a do pai vezes a local (<var>M</var><sub>casco</sub>·<var>M</var><sub>torre</sub>·<var>M</var><sub>canhão</sub>). Girar a torre leva o canhão junto; elevar o canhão não mexe na torre.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/an-juntas.webp" alt="Personagem em pose T colorido pelas juntas" loading="lazy" style="max-width:min(420px,100%)"></figure>
+<p class="q">Por que skinning, e não peças rígidas presas aos ossos?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>Com peças rígidas, a malha vinca ou abre nas articulações. No <b>skinning</b>, cada vértice é influenciado por vários ossos com pesos que somam 1: <var>v</var>′ = Σ <var>w</var><sub>j</sub> <var>M</var><sub>j</sub> <var>B</var><sub>j</sub><sup>−1</sup> <var>v</var>. A dobra fica suave e a memória é muito menor que a de guardar vértices por quadro. O defeito é que não há músculos (o bíceps não incha), e o LBS perde volume em torções (candy wrapper).</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/an-lerp-slerp.webp" alt="Círculo com a corda (LERP) e o arco (SLERP) entre dois pontos" loading="lazy" style="max-width:min(240px,100%)"></figure>
+<p class="q">LERP × SLERP de quatérnios.</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>O <b>LERP</b> anda pela corda: o resultado sai da esfera (precisa normalizar, o NLERP) e a velocidade angular não é constante. O <b>SLERP</b> anda pelo arco, com velocidade angular constante: [sen((1 − <var>t</var>)θ)<var>q</var><sub>0</sub> + sen(<var>t</var>θ)<var>q</var><sub>1</sub>]/sen θ. Quatérnios evitam o gimbal lock dos ângulos de Euler.</p></details>
+</div>
+
+<!-- ============================ MODELAGEM ============================ -->
+<h2 id="modelagem">Modelagem</h2>
+
+<div class="iq">
+<figure class="fig"><img src="img/md-wireframe.webp" alt="Mesmo arame interpretado como sólidos diferentes" loading="lazy" style="max-width:min(380px,100%)"></figure>
+<p class="q">Qual o problema do modelo de arame?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>É <b>ambíguo</b>: o mesmo conjunto de arestas pode representar sólidos diferentes, e não há como calcular massa, volume ou se um ponto está dentro. A vantagem é ser simples e rápido de desenhar.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/md-malha.webp" alt="Mesmo personagem com 10 mil e com mil polígonos" loading="lazy" style="max-width:min(420px,100%)"></figure>
+<p class="q">10 mil × mil polígonos: qual o compromisso?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>Mais polígonos dão uma superfície curva menos facetada, mas custam mais tempo de processamento. A solução é o <b>LOD</b>: usar a malha detalhada só quando o objeto ocupa muito da tela.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/md-lod.webp" alt="Humvee com 50, 250, 1200 e 8000 polígonos" loading="lazy" style="max-width:min(460px,100%)"></figure>
+<p class="q">LOD discreto × contínuo.</p>
+<details class="sheet"><summary>Resposta</summary>
+<p><b>Discreto</b>: versões prontas (50, 250, 1200, 8000 polígonos) feitas no pré-processamento, escolhidas pela distância à câmera; a troca causa <em>popping</em>. <b>Contínuo</b>: o detalhe é gerado em tempo de execução, e o <em>view-dependent</em> usa a posição do observador (por exemplo, em terrenos), sem saltos.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><div class="pair">
+	<img src="img/md-voxel.webp" alt="Toro feito de voxels" loading="lazy">
+	<img src="img/md-octree.webp" alt="Octree e a sua árvore" loading="lazy">
+</div></figure>
+<p class="q">Voxels × octree.</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>Os <b>voxels</b> (enumeração exaustiva) dividem o espaço em cubos iguais: simples, mas gastam muita memória, e a precisão depende do tamanho do voxel. A <b>octree</b> só subdivide onde há borda (cheio, vazio ou parcial), economizando memória. A desvantagem é ser trabalhosa de manipular (transformações exigem refazer a árvore).</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/md-booleanas.webp" alt="Cubo e esfera: união, interseção e diferença" loading="lazy" style="max-width:min(420px,100%)"></figure>
+<p class="q">Que modelo usa estas operações, e por que elas são "regularizadas"?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>O <b>CSG</b>: primitivas combinadas por união, interseção e diferença numa árvore. As operações são <b>regularizadas</b> (fechamento do interior), para que o resultado seja sempre um sólido válido, sem faces ou arestas soltas de espessura zero.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/md-hibrido.webp" alt="Sólido descrito por B-rep e por CSG" loading="lazy" style="max-width:min(420px,100%)"></figure>
+<p class="q">CSG × B-rep: quando cada um é melhor?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p><b>CSG</b>: compacto, sempre válido, operações booleanas fáceis e bom para dizer se um ponto está dentro; mas exibir a superfície exige avaliar a árvore. <b>B-rep</b>: a superfície está explícita (fácil de desenhar) e é flexível; mas as booleanas são complicadas e é preciso checar a validade (Euler: <var>V</var> − <var>A</var> + <var>F</var> = 2). Os sistemas comerciais são <b>híbridos</b>. Converter CSG → B-rep é fácil; B-rep → CSG é difícil.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/md-winged.webp" alt="Aresta winged-edge com faces e arestas vizinhas" loading="lazy" style="max-width:min(300px,100%)"></figure>
+<p class="q">Que problema a winged-edge resolve em relação às listas de vértices e faces?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>Nas listas explícitas ou de ponteiros, achar vizinhos (que faces tocam uma aresta, que arestas saem de um vértice) é caro, e as arestas são desenhadas duas vezes. A <b>winged-edge</b> guarda em cada aresta os dois vértices, as duas faces e as quatro arestas vizinhas, e responde às 9 relações de adjacência em tempo constante.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/md-nonmanifold.webp" alt="Dois sólidos unidos por uma aresta e por um vértice" loading="lazy" style="max-width:min(380px,100%)"></figure>
+<p class="q">O que essas figuras têm de especial?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>São <b>não-manifold</b>: sólidos que se tocam só por uma aresta ou por um vértice, ou faces soltas. A winged-edge não as representa; precisa-se de estruturas como a radial-edge.</p></details>
+</div>
+
+<!-- ============================ GLTF ============================ -->
+<h2 id="gltf">glTF e content pipeline</h2>
+
+<div class="iq">
+<figure class="fig"><img src="img/gl-atlas.webp" alt="Dragão e o seu atlas de textura" loading="lazy" style="max-width:min(420px,100%)"></figure>
+<p class="q">Por que o pipeline monta um atlas de textura?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>Juntando várias texturas numa só, malhas que usavam materiais diferentes passam a compartilhar um material: há menos trocas de estado e <b>menos draw calls</b> (batches maiores). O cuidado é com as costuras entre as regiões.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/gl-mip.webp" alt="Pirâmide de mipmaps" loading="lazy" style="max-width:min(360px,100%)"></figure>
+<p class="q">Por que gerar mipmaps no pipeline, e não no runtime?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>Offline, dá para usar filtros melhores (mais qualidade) e o carregamento fica mais rápido. Os mipmaps evitam aliasing quando a textura é reduzida e melhoram o uso do cache. Custam +1/3 de memória.</p></details>
+</div>
+
+<div class="iq">
+<figure class="fig"><img src="img/gl-lod.webp" alt="Coelho com 3 mil, 52 mil e 69 mil triângulos" loading="lazy" style="max-width:min(420px,100%)"></figure>
+<p class="q">Por que o pipeline gera LODs?</p>
+<details class="sheet"><summary>Resposta</summary>
+<p>Para o motor trocar por versões com menos triângulos quando o objeto está longe. É gerado offline (simplificação, por exemplo QEM), porque é caro; o runtime só escolhe o nível. A filosofia é manter o runtime simples e empurrar o trabalho para o pipeline.</p></details>
+</div>
+
+<p class="small muted" style="margin-top:2em">As figuras da apostila com problema e solução (antissombra, z-pass × z-fail, gimbal lock, candy wrapper e outras) estão nos <a href="cartoes.html">cartões</a>.</p>
+
+<nav class="chapter-nav"><a href="revisao.html">← Revisão básica</a><a href="./">Início →</a></nav>
+</article>
+</main>
+</body>
+</html>

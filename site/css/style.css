@@ -446,3 +446,13 @@ details.howto p { margin: 6px 0; }
 
 /* links para seções (#q2 etc.) não escondem o título sob o menu fixo */
 [id] { scroll-margin-top: calc(64px + env(safe-area-inset-top)); }
+
+/* revisão rápida: imagem × problema e revisão básica */
+.iq { border-top: 1px solid var(--border); padding-top: 6px; margin-top: 18px; }
+.iq .fig { margin: 0.8em 0 0.6em; }
+.iq .q, .rq { font-family: var(--sans); font-weight: 700; font-size: 0.98rem; text-align: left; margin: 0.4em 0; }
+.iq details.sheet, .rv details.sheet { margin: 0.6em 0 1em; }
+.iq details.sheet > summary, .rv details.sheet > summary { color: var(--good); font-weight: 600; }
+.iq details.sheet ol, .rv details.sheet ol, .rv details.sheet ul { padding-left: 1.3em; text-align: left; font-size: 0.95rem; }
+.rv .answer { margin: 0.6em 0 1.4em; }
+.fig .pair > *, .fig .trio > * { min-width: 0; }
