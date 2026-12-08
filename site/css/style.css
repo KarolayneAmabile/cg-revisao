@@ -456,3 +456,19 @@ details.howto p { margin: 6px 0; }
 .iq details.sheet ol, .rv details.sheet ol, .rv details.sheet ul { padding-left: 1.3em; text-align: left; font-size: 0.95rem; }
 .rv .answer { margin: 0.6em 0 1.4em; }
 .fig .pair > *, .fig .trio > * { min-width: 0; }
+
+/* matrizes nas provas resolvidas */
+.mats { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0.6em 0 1.2em; font-family: var(--serif); }
+.mats .m { display: inline-flex; align-items: center; gap: 6px; margin: 4px 10px 4px 0; vertical-align: middle; white-space: nowrap; }
+table.mat { border-collapse: collapse; border-left: 2px solid currentColor; border-right: 2px solid currentColor; border-radius: 4px; font-size: 0.85rem; }
+table.mat td { padding: 1px 7px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* desenho de resultado de mapeamento de textura (letras espelhadas) */
+.tgw { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; align-items: flex-start; margin: 0.8em 0 1.2em; font-family: var(--sans); }
+.tgw figure { margin: 0; text-align: center; }
+.tgw figcaption { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+.tg { display: inline-grid; border: 2px solid currentColor; background: #fff; color: #222; }
+.tg span { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px; border: 1px solid #bbb; }
+.tg span i { font-style: normal; display: inline-block; }
+.tg .fx i { transform: scaleX(-1); }
+.tg .fy i { transform: scaleY(-1); }

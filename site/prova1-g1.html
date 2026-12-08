@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<title>Prova 1 · G1 · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html" aria-current="page">Provas</a>
+</nav></header>
+<main>
+<article class="book">
+<p class="small muted" style="font-family:var(--sans);margin-bottom:4px"><a href="provas.html">Provas</a></p>
+<h1>Prova 1 · G1, resolvida</h1>
+
+<nav class="toc panel"><strong>Questões</strong><ol>
+	<li><a href="#q1">Questão 1: coordenadas de textura da rua</a></li>
+	<li><a href="#q2">Questão 2: a textura borrada ao longe</a></li>
+	<li><a href="#q1b">Questão 1 (iluminação): os dois planos</a></li>
+	<li><a href="#q3">Questão 3: as matrizes do triângulo</a></li>
+</ol></nav>
+
+<p>Este é o arquivo de prova G1 do professor (o <code>.doc</code> da pasta da Prova 1, salvo em dezembro de 2025). Ele parece juntar duas versões: tem duas "Questão 1" (uma de textura e uma de iluminação). Os temas são os mesmos de sempre: coordenadas de textura, filtragem, iluminação e a questão das matrizes. Na questão 3, o exemplo usa X = 3 e Y = 5.</p>
+
+<!-- ============================ Q1 ============================ -->
+<h2 id="q1">Questão 1: coordenadas de textura da rua</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Observe a textura abaixo. Dada a cena 3D abaixo, indique a coordenada de textura de cada um dos vértices. Repare que a textura é replicada várias vezes, em sua altura, em todas as partes da cena, e replicada duas vezes na largura, na rua e no muro.</p></div>
+
+<figure class="fig"><img src="img/p1-g1-texturas.webp" alt="Quatro texturas lado a lado: pedras marrons, lajotas de concreto, pedras cinza-esverdeadas e tijolos" loading="lazy"><figcaption>As quatro texturas: pedras (rua), lajotas (meio-fio), pedras cinza (calçada) e tijolos (muro).</figcaption></figure>
+<figure class="fig"><img src="img/p1-g1-rua.webp" alt="Cena em perspectiva com rua de pedras, meio-fio, calçada e muro de tijolos" loading="lazy" style="max-width:min(340px,100%)"><figcaption>A cena: cada superfície é um retângulo comprido que se afasta da câmera.</figcaption></figure>
+
+<p>A cena tem quatro retângulos compridos: a <b>rua</b>, o <b>meio-fio</b> (a face vertical), a <b>calçada</b> e o <b>muro</b>. A "altura" da textura (<var>v</var>) corre ao longo do comprimento da rua, e a "largura" (<var>u</var>), atravessando. Para repetir uma textura, basta dar coordenadas maiores que 1 com o modo <b>repeat</b>: <var>v</var> vai de 0 a <var>N</var> (o número de repetições ao longo do comprimento, por exemplo o comprimento dividido pela largura, para os tijolos não ficarem esticados), e <var>u</var> vai de 0 a 2 na rua e no muro (duas vezes na largura) e de 0 a 1 no meio-fio e na calçada.</p>
+
+<p>O cuidado é com o formato da textura. Se as quatro imagens forem <b>arquivos separados</b>, o repeat funciona direto. Se forem um único <b>atlas</b> (as quatro lado a lado, como na figura, cada uma com 0,25 de largura), o repeat repetiria a imagem inteira, invadindo as vizinhas. Aí é preciso repetir no shader: <var>u</var><sub>final</sub> = <var>u</var><sub>0</sub> + 0,25 · fract(<var>u</var>) e <var>v</var><sub>final</sub> = fract(<var>v</var>), com <var>u</var><sub>0</sub> = 0; 0,25; 0,5; 0,75 para cada material.</p>
+
+<div class="answer"><strong>Resposta para a prova</strong>
+<p>Com cada textura em um arquivo e modo <b>GL_REPEAT</b>, nomeando os cantos de cada retângulo como perto-esquerda (PE), perto-direita (PD), longe-direita (LD) e longe-esquerda (LE), e <var>N</var> = número de repetições ao longo do comprimento:</p>
+<div class="tbl"><table>
+<tr><th>Superfície</th><th>PE</th><th>PD</th><th>LD</th><th>LE</th></tr>
+<tr><td>Rua (pedras)</td><td>(0, 0)</td><td>(2, 0)</td><td>(2, <var>N</var>)</td><td>(0, <var>N</var>)</td></tr>
+<tr><td>Meio-fio (lajotas)</td><td>(0, 0)</td><td>(1, 0)</td><td>(1, <var>N</var>)</td><td>(0, <var>N</var>)</td></tr>
+<tr><td>Calçada (pedras cinza)</td><td>(0, 0)</td><td>(1, 0)</td><td>(1, <var>N</var>)</td><td>(0, <var>N</var>)</td></tr>
+<tr><td>Muro (tijolos)</td><td>(0, 0)</td><td>(2, 0)</td><td>(2, <var>N</var>)</td><td>(0, <var>N</var>)</td></tr>
+</table></div>
+<p>No muro, a largura (<var>u</var> de 0 a 2) é a altura da parede, e <var>v</var> corre ao longo dela. Se as quatro texturas estiverem num atlas só, o repeat não serve (repetiria o atlas inteiro): repete-se no shader com <var>u</var> = <var>u</var><sub>0</sub> + 0,25·fract(<var>u</var>), <var>v</var> = fract(<var>v</var>).</p></div>
+
+<p class="small"><a href="prova1.html#uv">Teoria: coordenadas de textura e repetição →</a></p>
+
+<!-- ============================ Q2 ============================ -->
+<h2 id="q2">Questão 2: a textura borrada ao longe</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Responda por que, à medida que a cena se distancia da câmera, a textura fica com a aparência borrada. Indique uma solução para sanar este problema.</p></div>
+
+<p>Na figura da questão 1, a rua e o muro ficam nítidos perto da câmera e cada vez mais borrados ao longe. Ao longe, a superfície está em <b>minificação</b>: muitos texels caem num pixel. Sem filtragem, isso daria aliasing (moiré e cintilação), e não borrão. O borrão é o sinal de que o <b>mipmapping</b> está ligado. Ele escolhe um nível de menor resolução, já filtrado, de acordo com o tamanho da área que o pixel cobre na textura. Só que o mipmap é <b>isotrópico</b>: aproxima essa área por um quadrado. Num chão ou num muro vistos de raspão, a área é uma faixa comprida e estreita; o nível é escolhido pelo lado maior, e o lado menor fica com muito menos detalhe que o necessário. O resultado é o borrão.</p>
+
+<div class="answer"><strong>Resposta para a prova</strong>
+<p>Longe da câmera, e principalmente de raspão, cada pixel cobre muitos texels (minificação). O mipmapping resolve o aliasing usando níveis pré-filtrados de menor resolução, mas é <b>isotrópico</b>: escolhe o nível como se a área do pixel na textura fosse um quadrado. Em superfícies inclinadas, essa área é alongada; o nível é escolhido pelo eixo maior e a textura fica <b>borrada</b> na outra direção.</p>
+<p><b>Solução</b>: <b>filtragem anisotrópica</b>, que escolhe o nível pelo eixo menor e faz várias amostras (2×, 4×, 16×) ao longo do eixo maior, aproximando a área real (o ideal é o filtro elíptico EWA). Junto, a filtragem trilinear evita saltos entre níveis.</p></div>
+
+<p class="small"><a href="prova1.html#filtragem">Teoria: filtragem →</a></p>
+
+<!-- ============================ Q1b ============================ -->
+<h2 id="q1b">Questão 1 (iluminação): os dois planos</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Considere a seguinte cena 3D representada por uma esfera em um ambiente virtual. A cena é renderizada usando dois diferentes modelos de iluminação. Em cada plano da figura acima, foi aplicado o mesmo modelo de iluminação. Explique o porquê dos resultados diferentes, bem como a vantagem e desvantagem de cada uma das abordagens.</p></div>
+
+<figure class="fig"><img src="img/p1-g1-planos.webp" alt="Dois planos sob uma luz pontual: o da esquerda uniforme e apagado, o da direita com um brilho claro no centro" loading="lazy" style="max-width:min(460px,100%)"><figcaption>Mesma luz (a esfera branca) sobre dois planos. À esquerda, o plano fica uniforme e apagado; à direita, aparece o brilho embaixo da luz.</figcaption></figure>
+
+<p>O enunciado é um pouco confuso: o <em>modelo de iluminação</em> (Phong: ambiente + difusa + especular) é o mesmo nos dois planos. O que muda é <b>onde</b> ele é calculado, o <em>sombreamento</em> (shading). Um plano é só um quadrado com 4 vértices, todos longe da luz, que está acima do centro.</p>
+
+<p>À <b>esquerda</b>, a iluminação foi calculada só nos <b>4 vértices</b> e as cores foram interpoladas no interior: <b>Gouraud</b>. Nos cantos, a luz chega muito inclinada e o brilho especular, que fica embaixo da luz, não aparece em nenhum vértice; a interpolação não tem como criá-lo, e o plano sai uniforme e apagado. À <b>direita</b>, a iluminação foi calculada em <b>cada pixel</b>, com a normal interpolada: <b>Phong shading</b>. Os pixels do centro "veem" a luz de frente e o brilho aparece onde deveria. Se o plano fosse subdividido em muitos triângulos, o Gouraud se aproximaria do Phong.</p>
+
+<div class="answer"><strong>Resposta para a prova</strong>
+<p>O modelo de iluminação (Phong) é o mesmo; muda o <b>sombreamento</b>, isto é, onde ele é avaliado. <b>Esquerda: Gouraud</b>, iluminação calculada nos 4 vértices e cores interpoladas; como o brilho especular cai no meio do plano, longe dos vértices, ele se perde e o plano fica uniforme. <b>Direita: Phong shading</b>, normais interpoladas e iluminação calculada por fragmento, e o brilho aparece embaixo da luz.</p>
+<p><b>Gouraud</b>: vantagem, barato (cálculo por vértice, no vertex shader); desvantagens, perde ou distorce brilhos especulares no interior dos polígonos, depende da subdivisão da malha e pode mostrar faixas de Mach. <b>Phong</b>: vantagem, brilhos e iluminação corretos em qualquer ponto, independentes da malha; desvantagem, mais caro (cálculo por pixel, no fragment shader). (O flat shading, uma cor por face, é ainda mais barato e mostra as faces.)</p></div>
+
+<p class="small"><a href="prova1.html#shading">Teoria: flat, Gouraud e Phong shading →</a></p>
+
+<!-- ============================ Q3 ============================ -->
+<h2 id="q3">Questão 3: as matrizes do triângulo</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Forneça a matriz final que realize todas as transformações abaixo. Forneça também todas as matrizes intermediárias e dê nomes a elas. Obviamente, forneça a posição final neste triângulo. Considere o X como sendo o último dígito de sua matrícula e Y como sendo o penúltimo dígito. Dado um triângulo com os pontos <var>A</var> = (−2,5; −2,5; 2), <var>B</var> = (X; Y; 2), <var>C</var> = (−2,5; 2,5; 2):</p>
+<ul>
+<li>Rotação em torno do eixo Z central por 60°. Aumento do objeto em dobro.</li>
+<li>O target da câmera é o ponto central do triângulo. O up vector é (0, 1, 0). A posição do olho da câmera é (3, 32, 1).</li>
+<li>A largura da janela é 800 e a altura 600. O field of view é 60°. Far plane = 25, near plane = 1.</li>
+</ul></div>
+
+<p>Exemplo com X = 3 e Y = 5. Como o FOV não diz se é horizontal ou vertical, usa-se o vertical (o padrão do OpenGL e da planilha do professor); vale escrever essa hipótese na prova.</p>
+
+<h3>1. Matriz de modelo</h3>
+<p><var>c</var> = (<var>A</var> + <var>B</var> + <var>C</var>)/3 = (−0,667; 1,667; 2). "Rotação em torno do eixo Z central" significa girar em torno do eixo paralelo a Z que passa pelo centro: <var>M</var> = <var>T</var>(<var>c</var>)·<var>S</var>(2)·<var>R</var><sub>z</sub>(60°)·<var>T</var>(−<var>c</var>).</p>
+<div class="mats"><span class="m"><var>T(−c)</var> = <table class="mat"><tr><td>1</td><td>0</td><td>0</td><td>0,667</td></tr><tr><td>0</td><td>1</td><td>0</td><td>−1,667</td></tr><tr><td>0</td><td>0</td><td>1</td><td>−2</td></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td></tr></table></span> <span class="m"><var>R<sub>z</sub>(60°)</var> = <table class="mat"><tr><td>0,5</td><td>−0,866</td><td>0</td><td>0</td></tr><tr><td>0,866</td><td>0,5</td><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td><td>1</td><td>0</td></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td></tr></table></span> <span class="m"><var>S(2)</var> = <table class="mat"><tr><td>2</td><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>2</td><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td><td>2</td><td>0</td></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td></tr></table></span> <span class="m"><var>T(c)</var> = <table class="mat"><tr><td>1</td><td>0</td><td>0</td><td>−0,667</td></tr><tr><td>0</td><td>1</td><td>0</td><td>1,667</td></tr><tr><td>0</td><td>0</td><td>1</td><td>2</td></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td></tr></table></span></div>
+<div class="mats"><span class="m"><var>M</var> = <table class="mat"><tr><td>1</td><td>−1,732</td><td>0</td><td>2,887</td></tr><tr><td>1,732</td><td>1</td><td>0</td><td>1,155</td></tr><tr><td>0</td><td>0</td><td>2</td><td>−2</td></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td></tr></table></span></div>
+
+<h3>2. Matriz da câmera</h3>
+<p>Olho <var>e</var> = (3; 32; 1). <var>w</var> = (0,12; 0,992; −0,033); <var>u</var> = (−0,263; 0; −0,965); <var>v</var> = (−0,957; 0,124; 0,261). Repare que a câmera está bem acima (<var>y</var> = 32) olhando quase reto para baixo, quase na direção do up (0, 1, 0). O <var>up</var> × <var>w</var> fica pequeno (é preciso normalizar com cuidado) e a câmera fica quase "deitada".</p>
+<div class="mats"><span class="m"><var>V</var> = <table class="mat"><tr><td>−0,263</td><td>0</td><td>−0,965</td><td>1,754</td></tr><tr><td>−0,957</td><td>0,124</td><td>0,261</td><td>−1,368</td></tr><tr><td>0,12</td><td>0,992</td><td>−0,033</td><td>−32,079</td></tr><tr><td>0</td><td>0</td><td>0</td><td>1</td></tr></table></span></div>
+
+<h3>3. Matriz de projeção</h3>
+<p><var>r</var> = 800/600 = 1,333; <var>d</var> = 1/tan(30°) = 1,732; <var>n</var> = 1, <var>f</var> = 25: −(<var>f</var>+<var>n</var>)/(<var>f</var>−<var>n</var>) = −26/24 e −2<var>fn</var>/(<var>f</var>−<var>n</var>) = −50/24.</p>
+<div class="mats"><span class="m"><var>P</var> = <table class="mat"><tr><td>1,299</td><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1,732</td><td>0</td><td>0</td></tr><tr><td>0</td><td>0</td><td>−1,083</td><td>−2,083</td></tr><tr><td>0</td><td>0</td><td>−1</td><td>0</td></tr></table></span></div>
+
+<h3>4. Matriz final e posição dos vértices</h3>
+<div class="mats"><span class="m"><var>P·V·M</var> = <table class="mat"><tr><td>−0,342</td><td>0,592</td><td>−2,507</td><td>3,799</td></tr><tr><td>−1,285</td><td>3,087</td><td>0,904</td><td>−7,811</td></tr><tr><td>−1,992</td><td>−0,85</td><td>0,071</td><td>30,982</td></tr><tr><td>−1,839</td><td>−0,784</td><td>0,065</td><td>30,521</td></tr></table></span></div>
+<div class="tbl"><table><tr><th>Vértice</th><th>Original</th><th>Depois de <var>M</var></th><th>Profundidade</th><th>NDC</th><th>Dentro?</th><th>Pixel</th></tr><tr><td>A</td><td>(−2,5; −2,5; 2)</td><td>(4,717; −5,675; 2)</td><td>37,21</td><td>(−0,049; −0,282; 1,027)</td><td>não</td><td>(380; 215)</td></tr><tr><td>B</td><td>(3; 5; 2)</td><td>(−2,774; 11,351; 2)</td><td>21,21</td><td>(0,034; 0,263; 0,985)</td><td>sim</td><td>(414; 379)</td></tr><tr><td>C</td><td>(−2,5; 2,5; 2)</td><td>(−3,943; −0,675; 2)</td><td>33,29</td><td>(0,034; 0,148; 1,021)</td><td>não</td><td>(413; 344)</td></tr></table></div>
+<p>Pixel = ((<var>x</var> + 1)/2 · 800; (<var>y</var> + 1)/2 · 600).</p>
+
+<h3>5. É visível?</h3>
+<p>Quase nada, por causa do <b>far plane</b>. O olho está a |<var>e</var> − <var>c</var>| = 30,57 unidades do centro do triângulo, mais que o far (25), então o centro é cortado. Os vértices ficam de 21 a 37 unidades à frente da câmera; só o vértice B, que após a rotação e a escala fica mais perto do olho, passa para dentro do far. Aparece só uma ponta do triângulo perto de B, recortada. Isso vale para quase todas as matrículas: o centro fica sempre a cerca de 30 unidades, porque o olho está 30 unidades acima do plano. Para ver o triângulo inteiro, seria preciso aproximar a câmera ou aumentar o far para cerca de 40.</p>
+
+<div class="answer"><strong>Resposta para a prova (roteiro)</strong>
+<ol>
+<li><var>c</var> = média dos vértices; <var>T</var>(−<var>c</var>), <var>R</var><sub>z</sub>(60°), <var>S</var>(2), <var>T</var>(<var>c</var>); <var>M</var> = <var>T</var>(<var>c</var>)<var>S</var><var>R</var><var>T</var>(−<var>c</var>).</li>
+<li><var>w</var> = normalizar(olho − <var>c</var>), <var>u</var> = normalizar(up × <var>w</var>), <var>v</var> = <var>w</var> × <var>u</var>; montar <var>V</var>.</li>
+<li><var>r</var> = 4/3, <var>d</var> = 1/tan 30° = 1,732; <var>P</var> com −26/24 e −50/24.</li>
+<li>Final = <var>P</var>·<var>V</var>·<var>M</var>; aplicar nos vértices, dividir por <var>w</var>, converter para pixels.</li>
+<li>Visibilidade: o centro está a cerca de 30 unidades do olho, além do far = 25; o triângulo é cortado pelo far plane e aparece, no máximo, a ponta mais próxima.</li>
+</ol></div>
+
+<p class="small"><a href="prova1.html#roteiro">Teoria: roteiro da questão de matrizes →</a></p>
+
+<nav class="chapter-nav"><a href="prova1-2024.html">← Prova 1 · 2024</a><a href="provas.html">Provas →</a></nav>
+</article>
+
+</main>
+</body>
+</html>

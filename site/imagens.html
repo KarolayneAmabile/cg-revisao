@@ -139,14 +139,14 @@
 <figure class="fig"><img src="img/sh-vsm-comp.webp" alt="Mesma cena com shadow map, PCF bilinear e VSM" loading="lazy" style="max-width:min(420px,100%)"></figure>
 <p class="q">Shadow map × PCF bilinear × VSM: qual a diferença?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>O <b>shadow map</b> puro é duro e serrilhado. O <b>PCF</b> suaviza, mas precisa de muitas amostras por pixel para uma penumbra larga. O <b>VSM</b> guarda <var>z</var> e <var>z</var>², que podem ser desfocados como qualquer textura, e usa Chebyshev (<var>p</var> = σ²/(σ² + (<var>t</var> − <var>M</var><sub>1</sub>)²)). A penumbra é larga e o custo é constante, independente do tamanho do filtro.</p></details>
+<p>O <b>shadow map</b> puro é duro e serrilhado. O <b>PCF</b> suaviza, mas precisa de muitas amostras por pixel para uma penumbra larga. O <b>VSM</b> guarda a profundidade e o quadrado dela, que podem ser desfocados como qualquer textura, e usa a desigualdade de Chebyshev para estimar, pela média e pela variância, quanta luz chega ao ponto. A penumbra é larga e o custo é constante, independente do tamanho do filtro.</p></details>
 </div>
 
 <div class="iq">
 <figure class="fig"><img src="img/sh-bleeding.webp" alt="Bule com luz vazando dentro da sombra" loading="lazy" style="max-width:min(380px,100%)"></figure>
 <p class="q">Que defeito do VSM aparece aqui, e como corrigir?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p><b>Light bleeding</b>: com dois oclusores a profundidades muito diferentes, a variância fica grande e a desigualdade de Chebyshev deixa a luz vazar dentro da sombra. As correções são cortar os valores baixos (<var>p</var>′ = clamp((<var>p</var> − ρ)/(1 − ρ), 0, 1)), o que endurece a sombra, ou trocar por ESM ou Convolution Shadow Maps.</p></details>
+<p><b>Light bleeding</b>: com dois oclusores a profundidades muito diferentes, a variância fica grande e a desigualdade de Chebyshev deixa a luz vazar dentro da sombra. As correções são cortar os valores baixos (tudo abaixo de um limite vira sombra total), o que endurece a sombra, ou trocar por ESM ou Convolution Shadow Maps.</p></details>
 </div>
 
 <!-- ============================ AMBIENTE ============================ -->
@@ -156,7 +156,7 @@
 <figure class="fig"><img src="img/am-bules.webp" alt="Bule refletindo e bule refratando o ambiente" loading="lazy" style="max-width:min(420px,100%)"></figure>
 <p class="q">Os dois bules usam o mapa de ambiente. Qual vetor cada um usa para ler o mapa?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>O <b>refletor</b> usa o vetor refletido <var>r</var> = 2(<var>n</var>·<var>v</var>)<var>n</var> − <var>v</var>. O <b>transparente</b> usa o vetor refratado pela lei de Snell (<var>n</var><sub>1</sub> sen θ<sub>1</sub> = <var>n</var><sub>2</sub> sen θ<sub>2</sub>). Em geral, só a primeira refração é calculada, porque a segunda é cara. O mapa de ambiente supõe que o ambiente está muito longe, então não há paralaxe nem autorreflexo.</p></details>
+<p>O <b>refletor</b> usa a direção do olho refletida na normal, como uma bola batendo na tabela do bilhar. O <b>transparente</b> usa a direção desviada ao entrar no material, pela lei de Snell (o desvio depende da razão entre os índices de refração do ar e do material). Em geral, só a primeira refração é calculada, porque a segunda é cara. O mapa de ambiente supõe que o ambiente está muito longe, então não há paralaxe nem autorreflexo.</p></details>
 </div>
 
 <div class="iq">
@@ -173,7 +173,7 @@
 </div></figure>
 <p class="q">Sphere map × cube map: prós e contras.</p>
 <details class="sheet"><summary>Resposta</summary>
-<p><b>Sphere map</b>: uma única imagem (a foto de uma esfera espelhada), mas vale para um só ponto de vista, tem amostragem muito desigual (pouca resolução na borda) e é não linear. <b>Cube map</b>: 6 faces, independente do ponto de vista, amostragem quase uniforme, suporte em hardware e fácil de gerar (6 fotos ou 6 renderizações com FOV de 90°). A face lida é a da maior componente de <var>r</var>.</p></details>
+<p><b>Sphere map</b>: uma única imagem (a foto de uma esfera espelhada), mas vale para um só ponto de vista, tem amostragem muito desigual (pouca resolução na borda) e é não linear. <b>Cube map</b>: 6 faces, independente do ponto de vista, amostragem quase uniforme, suporte em hardware e fácil de gerar (6 fotos ou 6 renderizações com FOV de 90°). A face do cubo lida é a do eixo para onde essa direção mais aponta.</p></details>
 </div>
 
 <div class="iq">
@@ -197,7 +197,7 @@
 <ol>
 <li>Desenhar a cena sem o espelho.</li>
 <li>Desenhar o espelho só no stencil (cor desligada), marcando 1 onde ele passa no teste de profundidade.</li>
-<li>Limpar o Z na área do espelho e desenhar a cena refletida (<var>M</var><sub>espelho</sub> = <var>T</var>(<var>p</var>)<var>R</var>(<var>n</var>)<var>S</var>(1, 1, −1)<var>R</var><sup>−1</sup><var>T</var>(−<var>p</var>)) só onde o stencil vale 1.</li>
+<li>Limpar o Z na área do espelho e desenhar a cena refletida (a matriz do espelho leva o plano do espelho à origem, inverte o eixo perpendicular a ele e traz de volta) só onde o stencil vale 1.</li>
 </ol></details>
 </div>
 
@@ -222,21 +222,21 @@
 <figure class="fig"><img src="img/an-tanque.webp" alt="Tanque com torre e canhão" loading="lazy" style="max-width:min(380px,100%)"></figure>
 <p class="q">Como organizar o tanque para a torre girar levando o canhão?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>Com uma <b>hierarquia de frames</b>: o casco é a raiz, as rodas e a torre são filhas dele, e o canhão é filho da torre. A matriz de cada parte no mundo é a do pai vezes a local (<var>M</var><sub>casco</sub>·<var>M</var><sub>torre</sub>·<var>M</var><sub>canhão</sub>). Girar a torre leva o canhão junto; elevar o canhão não mexe na torre.</p></details>
+<p>Com uma <b>hierarquia de frames</b>: o casco é a raiz, as rodas e a torre são filhas dele, e o canhão é filho da torre. A matriz de cada parte no mundo é a do pai vezes a local: a do canhão no mundo é a do casco, vezes a da torre, vezes a sua própria. Girar a torre leva o canhão junto; elevar o canhão não mexe na torre.</p></details>
 </div>
 
 <div class="iq">
 <figure class="fig"><img src="img/an-juntas.webp" alt="Personagem em pose T colorido pelas juntas" loading="lazy" style="max-width:min(420px,100%)"></figure>
 <p class="q">Por que skinning, e não peças rígidas presas aos ossos?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>Com peças rígidas, a malha vinca ou abre nas articulações. No <b>skinning</b>, cada vértice é influenciado por vários ossos com pesos que somam 1: <var>v</var>′ = Σ <var>w</var><sub>j</sub> <var>M</var><sub>j</sub> <var>B</var><sub>j</sub><sup>−1</sup> <var>v</var>. A dobra fica suave e a memória é muito menor que a de guardar vértices por quadro. O defeito é que não há músculos (o bíceps não incha), e o LBS perde volume em torções (candy wrapper).</p></details>
+<p>Com peças rígidas, a malha vinca ou abre nas articulações. No <b>skinning</b>, cada vértice é influenciado por vários ossos com pesos que somam 1: o vértice é movido por cada osso, e as posições resultantes são misturadas de acordo com os pesos. A dobra fica suave e a memória é muito menor que a de guardar vértices por quadro. O defeito é que não há músculos (o bíceps não incha), e o LBS perde volume em torções (candy wrapper).</p></details>
 </div>
 
 <div class="iq">
 <figure class="fig"><img src="img/an-lerp-slerp.webp" alt="Círculo com a corda (LERP) e o arco (SLERP) entre dois pontos" loading="lazy" style="max-width:min(240px,100%)"></figure>
 <p class="q">LERP × SLERP de quatérnios.</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>O <b>LERP</b> anda pela corda: o resultado sai da esfera (precisa normalizar, o NLERP) e a velocidade angular não é constante. O <b>SLERP</b> anda pelo arco, com velocidade angular constante: [sen((1 − <var>t</var>)θ)<var>q</var><sub>0</sub> + sen(<var>t</var>θ)<var>q</var><sub>1</sub>]/sen θ. Quatérnios evitam o gimbal lock dos ângulos de Euler.</p></details>
+<p>O <b>LERP</b> anda pela corda: o resultado sai da esfera (precisa normalizar, o NLERP) e a velocidade angular não é constante. O <b>SLERP</b> anda pelo arco, com velocidade angular constante: é a mesma fração do ângulo a cada passo. Quatérnios evitam o gimbal lock dos ângulos de Euler.</p></details>
 </div>
 
 <!-- ============================ MODELAGEM ============================ -->
@@ -284,7 +284,7 @@
 <figure class="fig"><img src="img/md-hibrido.webp" alt="Sólido descrito por B-rep e por CSG" loading="lazy" style="max-width:min(420px,100%)"></figure>
 <p class="q">CSG × B-rep: quando cada um é melhor?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p><b>CSG</b>: compacto, sempre válido, operações booleanas fáceis e bom para dizer se um ponto está dentro; mas exibir a superfície exige avaliar a árvore. <b>B-rep</b>: a superfície está explícita (fácil de desenhar) e é flexível; mas as booleanas são complicadas e é preciso checar a validade (Euler: <var>V</var> − <var>A</var> + <var>F</var> = 2). Os sistemas comerciais são <b>híbridos</b>. Converter CSG → B-rep é fácil; B-rep → CSG é difícil.</p></details>
+<p><b>CSG</b>: compacto, sempre válido, operações booleanas fáceis e bom para dizer se um ponto está dentro; mas exibir a superfície exige avaliar a árvore. <b>B-rep</b>: a superfície está explícita (fácil de desenhar) e é flexível; mas as booleanas são complicadas e é preciso checar a validade (Euler: vértices menos arestas mais faces dá 2 num sólido sem buracos). Os sistemas comerciais são <b>híbridos</b>. Converter CSG → B-rep é fácil; B-rep → CSG é difícil.</p></details>
 </div>
 
 <div class="iq">

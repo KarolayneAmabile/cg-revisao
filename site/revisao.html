@@ -24,6 +24,22 @@
 <h1>Revisão básica</h1>
 <p class="lede">Só o que caiu nas Provas 2 de 2024 e 2025, em pergunta e resposta curta. Tente responder antes de abrir.</p>
 
+<details class="sheet"><summary>Siglas desta página</summary>
+<ul>
+<li><b>PCF</b>, Percentage-Closer Filtering: suaviza a borda da sombra testando várias amostras vizinhas do shadow map e tirando a média.</li>
+<li><b>VSM</b>, Variance Shadow Map: guarda média e variância da profundidade para estimar a fração de luz; dá sombras bem suaves com custo fixo.</li>
+<li><b>ESM</b>, Exponential Shadow Map: guarda uma exponencial da profundidade; alternativa ao VSM com menos vazamento de luz.</li>
+<li><b>fps</b>, frames per second: quantos quadros a máquina desenha por segundo.</li>
+<li><b>Δt</b>, delta time: o tempo real passado desde o quadro anterior; é o que faz a animação andar no ritmo do relógio.</li>
+<li><b>LERP</b>, Linear Interpolation: mistura dois valores em linha reta; usada para posição e escala.</li>
+<li><b>SLERP</b>, Spherical Linear Interpolation: interpola rotações (quatérnios) pelo arco da esfera, com velocidade constante.</li>
+<li><b>glTF</b>, GL Transmission Format: formato aberto de modelos 3D feito para ir direto para a GPU (o "JPEG do 3D").</li>
+<li><b>MD2</b>: formato de modelo do jogo Quake 2; guarda a animação como posições de todos os vértices em cada keyframe.</li>
+<li><b>LOD</b>, Level of Detail: versões mais simples do modelo, usadas quando ele está longe ou pequeno na tela.</li>
+<li><b>FOV</b>, Field of View: o ângulo de abertura da câmera.</li>
+<li><b>CPU</b> / <b>GPU</b>: o processador principal / a placa de vídeo, que desenha.</li>
+</ul></details>
+
 <nav class="toc panel"><strong>Assuntos</strong><ol>
 	<li><a href="#shadowmap">Shadow map e a lanterna</a> <span class="muted small">(2024)</span></li>
 	<li><a href="#suaves">Sombras suaves: PCF e VSM</a> <span class="muted small">(2025)</span></li>
@@ -32,7 +48,6 @@
 	<li><a href="#md2">MD2, transição e skinning</a> <span class="muted small">(2025)</span></li>
 	<li><a href="#reflexo">Reflexo em superfície curva</a> <span class="muted small">(2025)</span></li>
 	<li><a href="#lod">LOD e streaming</a> <span class="muted small">(2025)</span></li>
-	<li><a href="#formulas">Fórmulas para levar de cabeça</a></li>
 </ol></nav>
 
 <!-- ============================ -->
@@ -42,120 +57,108 @@
 <details class="sheet"><summary>Resposta</summary>
 <ol>
 <li><b>Passada da luz</b>: renderiza-se a cena do ponto de vista da luz e guarda-se só a profundidade (o shadow map).</li>
-<li><b>Passada da câmera</b>: cada fragmento é levado ao espaço da luz (<var>s</var> = 0,5·<var>p</var>.xyz/<var>p</var>.w + 0,5) e a sua profundidade é comparada com a guardada. Se for maior, há algo mais perto da luz: <b>sombra</b>.</li>
+<li><b>Passada da câmera</b>: cada fragmento é levado ao espaço da luz (pela matriz da câmera da luz, e convertido para as coordenadas de textura do shadow map) e a sua profundidade é comparada com a guardada. Se for maior, há algo mais perto da luz: <b>sombra</b>.</li>
 </ol></details>
 
 <p class="rq">Por que a região iluminada termina numa reta (fica "quadrada")?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>O shadow map é uma <b>textura retangular</b>, renderizada com o <b>frustum da luz</b>. Só há profundidade dentro desse frustum. Fora dele, <var>s</var>.xy sai de [0, 1] e o resultado é escuro. A borda é a reta onde um plano lateral do frustum corta o chão.</p></details>
+<p>O shadow map é uma <b>textura retangular</b>, renderizada com o <b>frustum da luz</b>. Só há profundidade dentro desse frustum. Fora dele, a coordenada cai fora da textura e o resultado é escuro. A borda é a reta onde um plano lateral do frustum corta o chão.</p></details>
 
 <p class="rq">Como transformar em uma lanterna (contorno circular)?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>Com uma <b>máscara</b> (textura projetiva, "cookie"): uma textura preta com um círculo branco de borda gaussiana, feita na CPU ou na GPU. Na passada da câmera, lê-se a máscara nas mesmas coordenadas <var>s</var>.xy do shadow map e faz-se luz = visibilidade × máscara; cor = ambiente + luz × (difusa + especular). A reta continua lá, mas fica fora do círculo. Outra opção é um spot light com ângulo de corte.</p></details>
+<p>Com uma <b>máscara</b> (textura projetiva, "cookie"): uma textura preta com um círculo branco de borda gaussiana, feita na CPU (o processador) ou na GPU (a placa de vídeo, num shader). Na passada da câmera, lê-se a máscara nas mesmas coordenadas usadas para o shadow map, e a luz que chega ao ponto é multiplicada por ela: fora do círculo, a máscara é preta e só sobra a luz ambiente. A reta continua lá, mas fica fora do círculo. Outra opção é um spot light (luz em cone, que só ilumina dentro de um ângulo de corte).</p></details>
 
 <p class="rq">Acne e bias, em uma linha cada.</p>
 <details class="sheet"><summary>Resposta</summary>
-<p><b>Acne</b>: listras de autossombreamento, porque cada texel guarda uma única profundidade. <b>Bias</b>: empurra a profundidade um pouco; pouco bias deixa acne, muito bias descola a sombra (Peter Panning). O ideal é o bias pela inclinação (slope-scale).</p></details>
+<p><b>Acne</b>: listras de autossombreamento, porque cada texel guarda uma única profundidade. <b>Bias</b>: empurra a profundidade um pouco; pouco bias deixa acne, muito bias descola a sombra do objeto, que parece flutuar (Peter Panning, como o Peter Pan). O ideal é o bias pela inclinação (slope-scale): pequeno onde a superfície encara a luz, maior onde ela está inclinada.</p></details>
 
 <!-- ============================ -->
 <h2 id="suaves">Sombras suaves: PCF e VSM</h2>
 
-<p class="rq">O que é PCF e qual o seu problema?</p>
+<p class="rq">O que é PCF (Percentage-Closer Filtering) e qual o seu problema?</p>
 <details class="sheet"><summary>Resposta</summary>
 <p>O <b>Percentage-Closer Filtering</b> faz o teste de sombra em várias amostras vizinhas e tira a média dos resultados (0 ou 1), o que dá uma borda suave. O problema é o custo: uma penumbra larga precisa de muitas amostras por pixel.</p></details>
 
-<p class="rq">Descreva o algoritmo do VSM.</p>
+<p class="rq">Descreva o algoritmo do VSM (Variance Shadow Map).</p>
 <details class="sheet"><summary>Resposta</summary>
 <ol>
-<li><b>Passada da luz</b>: grava <var>z</var> e <var>z</var>² e desfoca o mapa (gaussiano ou mipmap), porque esses momentos podem ser filtrados.</li>
-<li><b>Passada da câmera</b>: uma leitura dá <var>M</var><sub>1</sub> e <var>M</var><sub>2</sub>, e σ² = <var>M</var><sub>2</sub> − <var>M</var><sub>1</sub>². Se <var>t</var> ≤ <var>M</var><sub>1</sub>, o ponto está iluminado; senão, a luz é <var>p</var><sub>max</sub> = σ² / (σ² + (<var>t</var> − <var>M</var><sub>1</sub>)²) (Chebyshev).</li>
+<li><b>Ideia</b>: em vez de uma profundidade só, guardar a média e a variância das profundidades de cada região, o que permite desfocar o mapa e obter penumbras largas e baratas.</li>
+<li><b>Passada da luz</b>: grava a profundidade e o quadrado dela e desfoca o mapa (gaussiano ou mipmap), porque esses momentos podem ser filtrados.</li>
+<li><b>Passada da câmera</b>: uma única leitura (já filtrada) dá a média das profundidades daquela região e a média dos seus quadrados; com as duas, sai a <b>variância</b>, que diz o quanto as profundidades variam ali. Se o ponto está mais perto da luz do que a média, está iluminado. Se está mais longe, a desigualdade de Chebyshev usa a média e a variância para estimar a chance de ele estar iluminado: quanto mais longe da média e menor a variância, mais escuro. Como o resultado é uma fração, e não um sim ou não, a borda da sombra sai suave.</li>
 <li>O custo é constante, não importa o tamanho da penumbra. Use textura em ponto flutuante.</li>
 </ol></details>
 
 <p class="rq">Qual o problema do VSM e as soluções?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p><b>Light bleeding</b>: oclusores a profundidades muito diferentes dão uma variância grande, e a luz vaza dentro da sombra. As soluções são cortar os valores baixos, <var>p</var>′ = clamp((<var>p</var> − ρ)/(1 − ρ), 0, 1), o que deixa a sombra mais dura, ou trocar por <b>ESM</b> (guarda <var>e</var><sup><var>cz</var></sup>) ou por Convolution SM.</p></details>
+<p><b>Light bleeding</b>: oclusores a profundidades muito diferentes dão uma variância grande, e a luz vaza dentro da sombra. As soluções são cortar os valores baixos (tudo abaixo de um limite vira sombra total e o resto é reescalado), o que deixa a sombra mais dura, ou trocar por <b>ESM</b> (Exponential Shadow Map, que guarda uma exponencial da profundidade que também pode ser filtrada e vaza menos) ou por Convolution Shadow Map (aproxima o teste de sombra por uma série de Fourier).</p></details>
 
 <!-- ============================ -->
 <h2 id="tempo">Animação pelo tempo</h2>
 
-<p class="rq">Um emote de 3 s tem 60 quadros e keyframes em 0, 15, 30, 45 e 60. Como a variação de fps afeta a animação, e como garantir os 3 s?</p>
+<p class="rq">Um emote de 3 s tem 60 quadros e keyframes em 0, 15, 30, 45 e 60. Como a variação de fps (frames per second, quadros desenhados por segundo) afeta a animação, e como garantir os 3 s?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>São 20 quadros de animação por segundo (keyframe a cada 0,75 s). Se a animação avança um quadro a cada quadro renderizado, a sua duração depende do hardware (a 60 fps dura 1 s; a 15 fps, 4 s). A solução é animar pelo <b>tempo</b>: tempo += Δ<var>t</var> a cada quadro; o quadro de animação é tempo × 20 (fracionário), e a pose é interpolada entre os keyframes vizinhos. No Three.js: <code>mixer.update(delta)</code>.</p></details>
+<p>São 20 quadros de animação por segundo (keyframe a cada 0,75 s). Se a animação avança um quadro a cada quadro renderizado, a sua duração depende do hardware (a 60 fps dura 1 s; a 15 fps, 4 s). A solução é animar pelo <b>tempo</b>: a cada quadro, soma-se ao relógio da animação o tempo real passado desde o quadro anterior (o delta time); o quadro de animação é o relógio vezes 20 (com fração), e a pose é interpolada entre os keyframes vizinhos. No Three.js: <code>mixer.update(delta)</code> (o AnimationMixer avança as animações do objeto pelo delta).</p></details>
 
 <p class="rq">A 15 fps, como se obtém a pose depois de 1 s?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>Cada quadro renderizado avança cerca de 1,33 quadro de animação (<b>frame skipping</b>: alguns quadros nunca são exibidos). Em 1 s, o relógio marca 1,0 s, que é o quadro 20, entre K15 e K30: <var>t</var> = (20 − 15)/(30 − 15) = <b>1/3</b>. O quadro 20 não está guardado. Para cada osso, faz-se LERP da translação e SLERP da rotação com <var>t</var> = 1/3, compõe-se a hierarquia e aplica-se o skinning.</p></details>
+<p>Cada quadro renderizado avança cerca de 1,33 quadro de animação (<b>frame skipping</b>: alguns quadros nunca são exibidos). Em 1 s, o relógio marca 1,0 s, que é o quadro 20, entre os keyframes 15 e 30 (K15 e K30): andou 5 dos 15 quadros entre eles, ou seja, está a <b>um terço</b> do caminho. O quadro 20 não está guardado. Para cada osso, faz-se LERP (Linear Interpolation, em linha reta) da translação e SLERP (Spherical Linear Interpolation, pelo arco da esfera, própria para rotações em quatérnio) da rotação, a um terço do caminho. Depois compõe-se a hierarquia de ossos (pai × filho) e aplica-se o skinning, que deforma a malha conforme os ossos.</p></details>
 
 <!-- ============================ -->
 <h2 id="gltf">Animação no glTF</h2>
 
-<p class="rq">O mesmo emote num avatar glTF: como se calcula a pose em 1,0 s?</p>
+<p class="rq">O mesmo emote num avatar glTF (GL Transmission Format, o formato de modelos 3D feito para ir direto para a GPU): como se calcula a pose em 1,0 s?</p>
 <details class="sheet"><summary>Resposta</summary>
 <ol>
-<li>Para cada <b>canal</b> (nó + translation, rotation ou scale), procura-se no <code>input</code> do <b>sampler</b> o par de keyframes em volta de 1,0 s: 0,75 s e 1,5 s. Então <var>t</var> = 1/3.</li>
+<li>No glTF, a animação é feita de <b>canais</b> (qual nó e qual propriedade animar: translation, rotation ou scale) e <b>samplers</b> (os instantes dos keyframes no <code>input</code>, os valores no <code>output</code> e o modo de interpolação). Para cada canal, procura-se no <code>input</code> o par de keyframes em volta de 1,0 s: 0,75 s e 1,5 s. 1,0 s está a um terço do caminho entre eles.</li>
 <li>Interpola-se conforme o modo: <b>LINEAR</b> (LERP em translação e escala, SLERP no quatérnio) ou <b>STEP</b> (fica o valor de 0,75 s).</li>
-<li>Monta-se a matriz local, compõe-se a hierarquia (global = pai × local) e multiplica-se pela <b>inverse bind matrix</b> da skin.</li>
-<li>No vertex shader, cada vértice soma as matrizes das juntas de <code>JOINTS_0</code>, ponderadas por <code>WEIGHTS_0</code> (até 4).</li>
+<li>Monta-se a matriz local, compõe-se a hierarquia (a matriz global de cada osso é a do pai vezes a sua local) e multiplica-se pela <b>inverse bind matrix</b> da skin, que leva o vértice da pose de referência (pose em T) para o espaço do osso.</li>
+<li>No vertex shader, cada vértice soma as matrizes das juntas de <code>JOINTS_0</code>, ponderadas por <code>WEIGHTS_0</code>: atributos do vértice que dizem quais juntas o influenciam (até 4) e com que peso.</li>
 </ol></details>
 
 <!-- ============================ -->
 <h2 id="md2">MD2, transição e skinning</h2>
 
-<p class="rq">Como o MD2 anima entre dois keyframes?</p>
+<p class="rq">Como o MD2 (formato de modelo do Quake 2, com animação vértice a vértice) anima entre dois keyframes?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>Cada keyframe guarda a posição de <b>todos os vértices</b>. Pelo tempo, calcula-se <var>t</var> de 0 a 1 entre o keyframe atual e o próximo, e interpola-se cada vértice (e normal): <var>v</var> = <var>v</var><sub>k</sub> + <var>t</var>(<var>v</var><sub>k+1</sub> − <var>v</var><sub>k</sub>). Quando <var>t</var> chega a 1, passa-se ao keyframe seguinte.</p></details>
+<p>Cada keyframe guarda a posição de <b>todos os vértices</b>. Pelo tempo, calcula-se em que fração do caminho se está entre o keyframe atual e o próximo (de 0 a 1), e cada vértice (e normal) é colocado entre a sua posição no keyframe atual e no próximo, nessa proporção: com metade do caminho, fica no meio do caminho. Quando a fração chega a 1, passa-se ao keyframe seguinte.</p></details>
 
 <p class="rq">Como fazer a transição suave de correr para andar?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>As duas animações continuam tocando, cada uma com o seu tempo, e o resultado é misturado: <var>v</var> = (1 − α)<var>v</var><sub>correr</sub> + α<var>v</var><sub>andar</sub>, com α indo de 0 a 1 durante a transição (<b>crossfade</b>). Os ciclos precisam estar na mesma fase (o mesmo pé à frente).</p></details>
+<p>As duas animações continuam tocando, cada uma com o seu tempo, e o resultado é a mistura das duas, com o peso da nova subindo de 0 a 1 durante a transição (<b>crossfade</b>: uma animação vai sumindo enquanto a outra vai entrando). Os ciclos precisam estar na mesma fase (o mesmo pé à frente).</p></details>
 
 <p class="rq">O que muda com skinning?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>Os keyframes guardam a transformação de cada <b>osso</b>, e não vértices. A interpolação é por osso (LERP na posição, SLERP no quatérnio), compõe-se a hierarquia e o vertex shader deforma: <var>v</var>′ = Σ <var>w</var><sub>j</sub> <var>M</var><sub>j</sub> <var>B</var><sub>j</sub><sup>−1</sup> <var>v</var>. A mistura também é feita por osso. O resultado ocupa muito menos memória, gira os membros sem encolher e permite misturar partes do corpo, ao custo de mais cálculo por quadro.</p></details>
+<p>Os keyframes guardam a transformação de cada <b>osso</b>, e não vértices. A interpolação é por osso (LERP na posição, SLERP no quatérnio), compõe-se a hierarquia e o vertex shader deforma a malha: cada vértice é movido por cada osso que o influencia (a inversa da pose de referência o leva para o espaço do osso, e a matriz animada do osso o traz de volta já movido), e os resultados são somados de acordo com os pesos. A mistura também é feita por osso. O resultado ocupa muito menos memória, gira os membros sem encolher e permite misturar partes do corpo, ao custo de mais cálculo por quadro.</p></details>
 
 <!-- ============================ -->
 <h2 id="reflexo">Reflexo em superfície curva</h2>
 
 <p class="rq">Qual técnica usar para o reflexo na lataria de um carro, e qual a matemática?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>A lataria é curva, então usa-se <b>mapeamento de ambiente com cube map</b> (espelho com stencil serve só para superfícies planas). No fragment shader, <var>r</var> = 2(<var>n</var>·<var>v</var>)<var>n</var> − <var>v</var> e lê-se o cube map na direção <var>r</var> (a face é a da maior componente). Com Fresnel, <var>F</var> = <var>F</var><sub>0</sub> + (1 − <var>F</var><sub>0</sub>)(1 − <var>n</var>·<var>v</var>)<sup>5</sup> e cor = (1 − <var>F</var>)·pintura + <var>F</var>·ambiente(<var>r</var>).</p></details>
+<p>A lataria é curva, então usa-se <b>mapeamento de ambiente com cube map</b>: o ambiente é guardado em 6 imagens, nas faces de um cubo em volta do objeto, e cada pixel lê a imagem na direção para onde a luz reflete. O espelho com stencil serve só para superfícies planas. No fragment shader, o vetor que vai do olho ao ponto é refletido em torno da normal, e lê-se o cube map nessa direção (a face lida é a do eixo em que a direção é maior). Com o efeito Fresnel, a superfície reflete mais quando vista de raspão e menos de frente, como um carro real: a cor final mistura a pintura e o reflexo, com mais reflexo nas bordas.</p></details>
 
 <p class="rq">Versão de performance × versão de realismo.</p>
 <details class="sheet"><summary>Resposta</summary>
 <p><b>Performance</b>: cube map <b>estático</b>, gerado uma vez. São 1 passada e 1 leitura de textura por pixel, mas o reflexo não mostra objetos que se movem.</p>
-<p><b>Realismo</b>: cube map <b>dinâmico</b>, com 6 passadas por quadro (uma por face, FOV de 90°, a partir do centro do carro e sem o carro), mais a passada da câmera. São 7× mais draw calls; dá para baratear atualizando poucas faces por quadro. O máximo de realismo é o <b>ray tracing</b>, com paralaxe e autorreflexo, mas é o mais caro.</p></details>
+<p><b>Realismo</b>: cube map <b>dinâmico</b>, com 6 passadas por quadro (uma por face, FOV, o campo de visão da câmera, de 90°, a partir do centro do carro e sem o carro), mais a passada da câmera. São 7× mais draw calls (pedidos de desenho da CPU para a GPU); dá para baratear atualizando poucas faces por quadro. O máximo de realismo é o <b>ray tracing</b> (traçado de raios: segue o raio refletido pela cena de verdade), com paralaxe e autorreflexo, mas é o mais caro.</p></details>
 
 <!-- ============================ -->
 <h2 id="lod">LOD e streaming</h2>
 
 <p class="rq">A cidade aparece grosseira e, 0,3 s depois, detalhada. Que técnica é essa?</p>
 <details class="sheet"><summary>Resposta</summary>
-<p>É <b>LOD hierárquico com streaming</b> (os 3D Tiles do Cesium). A cidade é uma árvore de blocos (quadtree/octree), com a raiz grosseira e os filhos detalhados. O erro geométrico de cada bloco é projetado na tela; se passar do limite, os filhos são pedidos. Para não travar o fps, desenha-se o nível grosseiro que já está na memória e o detalhe é carregado de forma <b>assíncrona</b>. A troca brusca é o <b>popping</b>.</p></details>
+<p>É <b>LOD</b> (Level of Detail: versões mais simples do modelo para quando ele está longe) <b>hierárquico com streaming</b> (carregar os dados aos poucos, com a cena já na tela). É o que fazem os 3D Tiles do Cesium, um motor de mapas e globos 3D. A cidade é uma árvore de blocos (quadtree/octree: árvores que dividem o espaço em 4 ou 8 partes), com a raiz grosseira e os filhos detalhados. O erro geométrico de cada bloco é projetado na tela; se passar do limite, os filhos são pedidos. Para não travar o fps, desenha-se o nível grosseiro que já está na memória e o detalhe é carregado de forma <b>assíncrona</b>. A troca brusca, em que o detalhe "pula" na tela, é o <b>popping</b>.</p></details>
 
 <p class="rq">Como suavizar a troca só com modelagem?</p>
 <details class="sheet"><summary>Resposta</summary>
 <ul>
 <li>Mais níveis de detalhe, com pouca diferença entre vizinhos.</li>
-<li>Níveis grosseiros fiéis: a mesma silhueta, texturas cozidas (<b>baking</b>) do modelo fino e impostores nas árvores.</li>
+<li>Níveis grosseiros fiéis: a mesma silhueta, texturas cozidas (<b>baking</b>: o detalhe do modelo fino é gravado numa textura aplicada ao grosseiro) e impostores nas árvores (imagens planas que substituem o objeto 3D de longe).</li>
 <li><b>Geomorphing</b>: cada vértice do nível fino começa na posição do grosseiro e desliza até a final em alguns décimos de segundo.</li>
 </ul></details>
 
 <!-- ============================ -->
-<h2 id="formulas">Fórmulas para levar de cabeça</h2>
-
-<div class="answer"><strong>Resumo</strong>
-<ul>
-<li>Coordenada no shadow map: <var>s</var> = 0,5·<var>p</var>.xyz/<var>p</var>.w + 0,5</li>
-<li>VSM: σ² = <var>M</var><sub>2</sub> − <var>M</var><sub>1</sub>²; &nbsp;<var>p</var><sub>max</sub> = σ²/(σ² + (<var>t</var> − <var>M</var><sub>1</sub>)²)</li>
-<li>Interpolação: <var>t</var> = (tempo − <var>t</var><sub>k</sub>)/(<var>t</var><sub>k+1</sub> − <var>t</var><sub>k</sub>); &nbsp;<var>v</var> = <var>v</var><sub>k</sub> + <var>t</var>(<var>v</var><sub>k+1</sub> − <var>v</var><sub>k</sub>)</li>
-<li>SLERP: [sen((1 − <var>t</var>)θ)<var>q</var><sub>0</sub> + sen(<var>t</var>θ)<var>q</var><sub>1</sub>]/sen θ, com cos θ = <var>q</var><sub>0</sub>·<var>q</var><sub>1</sub></li>
-<li>Skinning: <var>v</var>′ = Σ <var>w</var><sub>j</sub> <var>M</var><sub>j</sub> <var>B</var><sub>j</sub><sup>−1</sup> <var>v</var></li>
-<li>Reflexão: <var>r</var> = 2(<var>n</var>·<var>v</var>)<var>n</var> − <var>v</var>; &nbsp;Fresnel: <var>F</var> = <var>F</var><sub>0</sub> + (1 − <var>F</var><sub>0</sub>)(1 − <var>n</var>·<var>v</var>)<sup>5</sup></li>
-</ul>
-</div>
-
-<nav class="chapter-nav"><a href="provas.html">← Provas</a><a href="imagens.html">Imagem × problema →</a></nav>
+<nav class="chapter-nav"><a href="provas.html">← Provas</a><a href="revisao-completa.html">Revisão completa →</a></nav>
 </article>
 </main>
 </body>

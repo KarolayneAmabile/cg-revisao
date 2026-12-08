@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<title>Prova 2 · 2026 · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html" aria-current="page">Provas</a>
+</nav></header>
+<main>
+<article class="book">
+<p class="small muted" style="font-family:var(--sans);margin-bottom:4px"><a href="provas.html">Provas</a></p>
+<h1>Prova 2 de 2026, resolvida</h1>
+
+<nav class="toc panel"><strong>Questões</strong><ol>
+	<li><a href="#q1">Questão 1: malha poligonal</a></li>
+	<li><a href="#q2">Questão 2: morph targets e o bocejo</a></li>
+	<li><a href="#q3">Questão 3: quadros intermediários</a></li>
+	<li><a href="#q4">Questão 4: ligar o esqueleto à malha</a></li>
+	<li><a href="#q5">Questão 5: o templo com relevo</a></li>
+	<li><a href="#q6">Questão 6: o artefato do shadow map</a></li>
+	<li><a href="#q7">Questão 7: sphere mapping</a></li>
+	<li><a href="#balanco">O que esta prova mudou</a></li>
+</ol></nav>
+
+<p>Esta prova foi bem diferente das de 2024 e 2025. São sete questões mais curtas e conceituais: quatro pedem definição e funcionamento (malha, morph targets, keyframes, rigging) e três partem de uma imagem (normal mapping, acne e bias, sphere mapping). Cada questão traz o enunciado, uma explicação para entender o assunto e uma caixa verde com a <b>resposta para a prova</b>, do tamanho que dá para escrever no tempo da prova.</p>
+
+<!-- ============================ Q1 ============================ -->
+<h2 id="q1">Questão 1: malha poligonal</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Defina o que é uma malha poligonal (<em>mesh</em>) e explique como seus elementos geométricos são estruturados e organizados para descrever um objeto 3D.</p></div>
+
+<p>Uma malha poligonal descreve só a <em>superfície</em> do objeto (é uma representação por fronteira, B-rep), aproximando-a por polígonos planos. Ela tem dois tipos de informação. A <b>geometria</b> são as posições dos vértices no espaço. A <b>topologia</b> é quem se liga a quem: que vértices formam cada face e que faces dividem cada aresta. Os polígonos são planos, então superfícies curvas ficam facetadas, e quanto mais polígonos, mais suave e mais cara a malha.</p>
+
+<p>Em tempo real, usam-se quase sempre <b>triângulos</b>: são sempre planos, convexos e é isso que a GPU rasteriza. Muitos vértices são comuns a vários triângulos, então, em vez de repetir coordenadas (codificação explícita, que desperdiça memória e dificulta achar vizinhos), guarda-se uma <b>lista de vértices</b> e uma <b>lista de índices</b>: cada face aponta para os seus vértices. Cada vértice pode levar também a normal, as coordenadas de textura (UV) e, num personagem, os pesos dos ossos. <b>Strips</b> e <b>fans</b> reaproveitam os vértices anteriores (depois do primeiro triângulo, cada vértice novo forma mais um). Quando é preciso navegar na malha (achar faces vizinhas, arestas de um vértice), usam-se estruturas de adjacência como a <b>winged-edge</b> ou a <b>half-edge</b>, que respondem a essas consultas em tempo constante. Uma malha que represente um sólido fechado obedece à fórmula de Euler, <var>V</var> − <var>A</var> + <var>F</var> = 2.</p>
+
+<div class="answer"><strong>Resposta para a prova</strong>
+<p>Uma malha poligonal é uma representação por fronteira: um conjunto de <b>vértices</b>, <b>arestas</b> e <b>faces</b> (polígonos planos, em geral triângulos) que aproxima a superfície do objeto. A geometria são as posições dos vértices; a topologia diz quais vértices formam cada face. Para não repetir vértices compartilhados, guarda-se uma <b>lista de vértices</b> (posição, normal, UV) e uma <b>lista de faces com índices</b> para esses vértices; strips e fans reaproveitam vértices em sequência. Para consultar vizinhança (faces de uma aresta, arestas de um vértice), usam-se estruturas como winged-edge ou half-edge. Mais polígonos dão uma superfície menos facetada, ao custo de mais processamento (daí o LOD).</p></div>
+
+<p class="small"><a href="modelagem.html#malhas">Teoria: malhas →</a> · <a href="modelagem.html#estruturas">Teoria: estruturas de dados →</a></p>
+
+<!-- ============================ Q2 ============================ -->
+<h2 id="q2">Questão 2: morph targets e o bocejo</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Conceitue <em>Morph Targets</em> (também conhecidos como <em>shape keys</em>, <em>blend shapes</em> ou <em>morph keys</em>) e descreva como a animação de um bocejo pode ser construída utilizando apenas duas poses-chave: boca fechada e boca aberta.</p></div>
+
+<p>Morph targets são animação <em>por vértice</em>: o artista esculpe versões da mesma malha (mesmos vértices, na mesma ordem) em poses diferentes, e o programa mistura essas versões em tempo real. Como não há ossos, servem muito bem para o rosto, onde a pele se deforma de um jeito que um esqueleto não descreve. Em geral, guarda-se a malha base e, para cada alvo, o <em>deslocamento</em> de cada vértice em relação a ela, e cada alvo tem um peso de 0 a 1:</p>
+
+<div class="eq"><var>v</var> = <var>v</var><sub>base</sub> + Σ <var>w</var><sub>i</sub> (<var>v</var><sub>i</sub> − <var>v</var><sub>base</sub>)</div>
+
+<p>No bocejo, a base é a boca fechada e o único alvo é a boca aberta. A animação é só uma curva do peso <var>w</var> ao longo do tempo: sobe de 0 a 1 devagar (a boca vai abrindo), fica um tempo perto de 1 (o bocejo) e volta a 0. O <var>w</var> é calculado pelo tempo decorrido, e passá-lo por uma curva de slow in/slow out deixa o movimento natural, em vez de mecânico. Com <var>w</var> = 0,5, cada vértice fica no meio do caminho, a boca meio aberta, sem que essa pose precise ser modelada. Daria para enriquecer com mais alvos (olhos fechando, sobrancelhas) somados com os seus próprios pesos. A limitação é que a interpolação é linear: cada vértice anda em linha reta entre as poses, então movimentos de rotação, como a mandíbula girando, ficam aproximados; e cada alvo guarda todos os vértices, o que gasta memória.</p>
+
+<div class="answer"><strong>Resposta para a prova</strong>
+<p><b>Morph targets</b> são poses pré-definidas da mesma malha (mesmos vértices, na mesma ordem), guardadas como posições ou deslocamentos dos vértices e misturadas em tempo real por pesos: <var>v</var> = <var>v</var><sub>base</sub> + <var>w</var>(<var>v</var><sub>alvo</sub> − <var>v</var><sub>base</sub>). São animação por vértice, ideais para expressões faciais.</p>
+<p><b>Bocejo</b>: a base é a boca fechada e o alvo, a boca aberta. Anima-se só o peso <var>w</var> pelo tempo: de 0 a 1 (abrindo, com slow in/slow out), mantém perto de 1 e volta a 0. Cada quadro calcula <var>w</var>(tempo) e interpola cada vértice linearmente; as poses intermediárias saem da interpolação, sem precisar modelá-las.</p></div>
+
+<p class="small"><a href="animacao.html#vertice">Teoria: morph targets →</a></p>
+
+<!-- ============================ Q3 ============================ -->
+<h2 id="q3">Questão 3: quadros intermediários</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Na animação 3D baseada em quadros-chave (<em>keyframes</em>), de que maneira o sistema gera os quadros intermediários (<em>in-betweens</em>) para criar a transição de movimento?</p></div>
+
+<p>É a mesma divisão de trabalho da animação tradicional, em que o animador sênior desenha as poses-chave e o júnior desenha as intermediárias. No computador, o animador define os valores (posição, rotação, escala de cada objeto ou osso) só em alguns instantes, e o sistema calcula o resto por <b>interpolação</b>. A cada quadro, o motor pega o tempo atual, acha os dois keyframes que o cercam e calcula quanto do caminho já foi percorrido:</p>
+
+<div class="eq"><var>t</var> = (tempo − <var>t</var><sub>k</sub>) / (<var>t</var><sub>k+1</sub> − <var>t</var><sub>k</sub>), &nbsp; <var>v</var> = (1 − <var>t</var>) <var>v</var><sub>k</sub> + <var>t</var> <var>v</var><sub>k+1</sub></div>
+
+<p>Para posição e escala, usa-se essa interpolação linear (<b>LERP</b>). Para rotação, a interpolação linear de matrizes ou de ângulos de Euler dá resultados errados (o objeto encolhe, o caminho entorta, há gimbal lock), então as rotações são guardadas como quatérnios e interpoladas por <b>SLERP</b>, pelo arco da esfera, com velocidade angular constante. Interpolação linear dá velocidade constante, um movimento mecânico; curvas (Bézier, splines, <em>ease in/out</em>) controlam o ritmo, acelerando e freando perto das chaves. Como <var>t</var> vem do tempo real, e não do número de quadros desenhados, a animação dura o mesmo em qualquer máquina.</p>
+
+<div class="answer"><strong>Resposta para a prova</strong>
+<p>O animador define só as poses-chave em alguns instantes; o sistema gera os intermediários por <b>interpolação</b>. A cada quadro, pega o tempo atual, acha os keyframes vizinhos e calcula <var>t</var> = (tempo − <var>t</var><sub>k</sub>)/(<var>t</var><sub>k+1</sub> − <var>t</var><sub>k</sub>), entre 0 e 1. Posição e escala usam <b>LERP</b>: <var>v</var> = (1 − <var>t</var>)<var>v</var><sub>k</sub> + <var>t</var><var>v</var><sub>k+1</sub>. Rotações usam quatérnios com <b>SLERP</b> (evita gimbal lock e deformação). Curvas de ease in/out ajustam o ritmo. Como <var>t</var> vem do tempo real (Δ<var>t</var>), a duração não depende do fps.</p></div>
+
+<p class="small"><a href="animacao.html#keyframes">Teoria: keyframes →</a> · <a href="animacao.html#quaternios">Teoria: SLERP →</a></p>
+
+<!-- ============================ Q4 ============================ -->
+<h2 id="q4">Questão 4: ligar o esqueleto à malha</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Durante o processo de <em>rigging</em>, como ocorre a vinculação (associação) entre a estrutura do esqueleto virtual (<em>bones/joints</em>) e os vértices da malha poligonal?</p></div>
+
+<p>O esqueleto é uma hierarquia de ossos (cada osso tem uma raiz, que é o pivô, e uma ponta; o pai move o filho). Ele é encaixado dentro da malha na <b>bind pose</b>, a pose de referência, geralmente em T. A vinculação, chamada <b>skinning</b>, diz a cada vértice quais ossos o movem e com que intensidade. Os vértices são agrupados por osso (<em>vertex groups</em>), e cada vértice recebe <b>pesos</b>, que somam 1. Os pesos podem ser gerados automaticamente (pela distância aos ossos ou por envelopes) e depois ajustados à mão com <b>weight painting</b>, em que o artista pinta a influência do osso sobre a malha, de 0% (azul) a 100% (vermelho). Perto das articulações, os vértices ficam divididos entre os dois ossos, e é isso que faz o cotovelo dobrar suave, em vez de vincar.</p>
+
+<p>Na vinculação também se guarda, para cada osso, a inversa da sua matriz na bind pose (<em>inverse bind matrix</em>), que leva o vértice para o espaço do osso. Na animação, cada vértice é transformado por cada osso que o influencia e os resultados são somados com os pesos (linear blend skinning). No glTF, isso aparece como os atributos <code>JOINTS_0</code> e <code>WEIGHTS_0</code> (até 4 ossos por vértice) e a lista de matrizes da skin.</p>
+
+<div class="eq"><var>v</var>′ = Σ<sub>j</sub> <var>w</var><sub>j</sub> · <var>M</var><sub>j</sub> · <var>B</var><sub>j</sub><sup>−1</sup> · <var>v</var></div>
+
+<div class="answer"><strong>Resposta para a prova</strong>
+<p>Pelo <b>skinning</b>. Com o esqueleto encaixado na malha na <b>bind pose</b> (pose em T), cada vértice é associado a um ou mais ossos com <b>pesos</b> que somam 1 (vertex groups). Os pesos são gerados automaticamente (por distância ou envelope) e refinados com <b>weight painting</b> (0% a 100% de influência); perto das juntas, os vértices são divididos entre dois ossos, e a dobra fica suave. Guarda-se a inversa da matriz de cada osso na bind pose (<var>B</var><sub>j</sub><sup>−1</sup>). Na animação, <var>v</var>′ = Σ <var>w</var><sub>j</sub> <var>M</var><sub>j</sub> <var>B</var><sub>j</sub><sup>−1</sup> <var>v</var>: mover um osso move os seus vértices na proporção do peso.</p></div>
+
+<p class="small"><a href="animacao.html#rigging">Teoria: rigging e weight painting →</a> · <a href="animacao.html#skinning">Teoria: skinning →</a></p>
+
+<!-- ============================ Q5 ============================ -->
+<h2 id="q5">Questão 5: o templo com relevo</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Observe a imagem abaixo, na qual o modelo apresentado em <b>A</b> foi modificado com o auxílio das texturas em <b>C</b>, resultando no aspecto visual visto em <b>B</b>. Identifique qual técnica de renderização foi aplicada e explique seu princípio de funcionamento.</p></div>
+
+<figure class="fig"><img src="img/p2-2026-q5.webp" alt="Parede de templo lisa em A, a mesma parede com relevo em B, e a textura de relevo em C" loading="lazy"><figcaption>A: o modelo original, com a parede lisa. B: o mesmo modelo, agora com relevo. C: a textura usada (na prova, impressa em tons de cinza). É a mesma imagem do slide de normal mapping.</figcaption></figure>
+
+<p>O número de polígonos é o mesmo em A e em B: a silhueta do templo não muda. O que muda é a iluminação, que passa a mostrar sulcos e entalhes. Isso é <b>bump mapping</b>, na forma usada em jogos, o <b>normal mapping</b>. A ideia é de Blinn (1978): o que nos faz ver um relevo é a variação da normal, que muda a luz, e não a geometria em si. Então, em vez de modelar o relevo com milhões de triângulos, troca-se a normal em cada pixel.</p>
+
+<p>A textura C guarda essa informação. Num <b>normal map</b>, cada texel guarda uma normal, com x, y, z codificados em R, G, B (por isso o tom azulado na versão colorida). Ela costuma ser gerada a partir de um modelo de alta resolução (baking) ou de um mapa de alturas. A normal é guardada no <b>espaço tangente</b>, o referencial TBN (tangente, bitangente e normal) de cada ponto da superfície, para que a mesma textura sirva em superfícies com qualquer orientação. No fragment shader, lê-se a normal da textura, leva-se ao mesmo espaço da luz pela matriz TBN e calcula-se a iluminação (difusa <var>n</var>·<var>l</var>, especular) com ela. O custo é uma leitura de textura por pixel. A limitação é que é ilusão de iluminação: a silhueta continua lisa, o relevo não projeta sombra nem esconde partes de si mesmo e, visto de raspão, o efeito some. Para mudar a geometria de fato, usa-se displacement mapping.</p>
+
+<div class="answer"><strong>Resposta para a prova</strong>
+<p><b>Normal mapping</b> (um tipo de bump mapping). A geometria de A e B é a mesma; só muda a iluminação. A textura C guarda, em cada texel, uma normal (x, y, z em RGB), no <b>espaço tangente</b> (TBN), gerada de um modelo detalhado ou de um mapa de alturas. No fragment shader, a normal da superfície é trocada pela da textura, convertida pela matriz TBN, e a iluminação (<var>n</var>·<var>l</var>, especular) é calculada com ela, o que cria a ilusão de relevo sem adicionar polígonos, com custo de uma leitura de textura por pixel. Limitação: a silhueta continua plana e o relevo não projeta sombra (para isso, displacement mapping).</p></div>
+
+<p class="small"><a href="ambiente.html#blinn">Teoria: bump mapping de Blinn →</a> · <a href="ambiente.html#normal">Teoria: normal mapping →</a></p>
+
+<!-- ============================ Q6 ============================ -->
+<h2 id="q6">Questão 6: o artefato do shadow map</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Ao utilizar a técnica de <em>Shadow Mapping</em>, a cena da esquerda apresenta um artefato visual característico. Após a aplicação de um ajuste para corrigir o problema, obteve-se o resultado da direita, que, por sua vez, introduziu um novo efeito colateral.</p>
+<p>a) Identifique e explique a causa do artefato observado na imagem da esquerda.<br>b) Qual parâmetro/técnica de mitigação foi aplicado para gerar a imagem da direita e por que ela ocasionou o efeito colateral visível?</p></div>
+
+<figure class="fig"><img src="img/p2-2026-q6.webp" alt="Personagem com o chão cheio de listras à esquerda; à direita o chão limpo, mas a sombra começa afastada dos pés" loading="lazy"><figcaption>Esquerda: listras e ondas no chão iluminado. Direita: o chão limpo, mas a sombra não encosta nos pés.</figcaption></figure>
+
+<p><b>a)</b> As listras no chão são o <b>shadow acne</b> (autossombreamento). O shadow map guarda uma única profundidade por texel, e cada texel cobre uma área do chão. Na passada da câmera, os pixels dessa área são comparados com aquela única amostra. Numa superfície inclinada em relação à luz, metade dos pixels fica um pouco "atrás" da profundidade guardada e é considerada em sombra pela <em>própria</em> superfície; a outra metade passa. Somam-se a isso os erros de precisão do depth buffer. O resultado é um padrão de faixas claras e escuras (moiré). Fica pior quanto mais rasante a luz bate na superfície, e o chão da figura recebe a luz bem de lado (a sombra é comprida).</p>
+
+<p><b>b)</b> A correção é o <b>depth bias</b> (viés de profundidade): somar um pequeno deslocamento à profundidade antes da comparação, empurrando a superfície "para trás", na direção oposta à luz, para que ela deixe de sombrear a si mesma. O bias foi grande demais, e surgiu o efeito colateral: o <b>Peter Panning</b> (light leaking). Com a profundidade empurrada, os pontos do chão bem perto dos pés, que deveriam estar em sombra, passam no teste, porque a diferença de profundidade entre o pé e o chão ali é menor que o bias. A sombra se descola do objeto e o personagem parece flutuar, como o Peter Pan. O equilíbrio é o bias proporcional à inclinação (<em>slope-scale</em>, <code>glPolygonOffset</code>): pequeno onde a superfície encara a luz, maior onde ela está inclinada. Também ajudam mais precisão de profundidade, near/far justos, renderizar as faces traseiras no shadow map ou o <em>normal offset</em> (deslocar o ponto ao longo da normal).</p>
+
+<div class="answer"><strong>Resposta para a prova</strong>
+<p><b>a)</b> <b>Shadow acne</b> (autossombreamento). Cada texel do shadow map guarda uma só profundidade para uma área da superfície; ao comparar, parte dos pixels fica atrás da sua própria profundidade (por discretização e precisão) e se sombreia, formando listras. É pior com a luz rasante.</p>
+<p><b>b)</b> Foi aplicado o <b>depth bias</b>: soma-se um deslocamento à profundidade na comparação para a superfície não sombrear a si mesma. Com bias grande demais, os pontos próximos ao objeto também passam no teste e a sombra se descola dos pés: <b>Peter Panning</b> (light leaking). Solução: bias pequeno e proporcional à inclinação (slope-scale), mais precisão de profundidade, faces traseiras no shadow map ou normal offset.</p></div>
+
+<p class="small"><a href="sombras.html#acne">Teoria: acne e bias →</a></p>
+
+<!-- ============================ Q7 ============================ -->
+<h2 id="q7">Questão 7: sphere mapping</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Para simular reflexões na superfície de um objeto 3D, um estudante optou por utilizar um <em>Environment Map</em> projetando a textura do ambiente ao redor de uma esfera envolvente (<em>Sphere Mapping</em>). Explique como essa técnica funciona para calcular o reflexo na superfície do objeto e indique qual tipo específico de projeção de textura deve ser utilizado nesse caso.</p></div>
+
+<p>O mapeamento de ambiente simula reflexos sem ray tracing. A hipótese é que o ambiente está muito longe do objeto, então o que se vê refletido depende só da <em>direção</em> do raio refletido, e não do ponto da superfície. O ambiente inteiro é guardado numa textura indexada por direção.</p>
+
+<p>Para cada pixel do objeto, calcula-se o vetor refletido a partir do vetor de visão <var>v</var> (do ponto até o olho) e da normal <var>n</var>:</p>
+
+<div class="eq"><var>r</var> = 2(<var>n</var>·<var>v</var>)<var>n</var> − <var>v</var></div>
+
+<p>e usa-se <var>r</var> para ler a cor do ambiente na textura, que é a cor do reflexo. No <b>sphere mapping</b>, a textura é a imagem de uma <b>esfera espelhada</b> vista de longe, que reflete todo o ambiente ao seu redor num único círculo (como a foto de uma bola cromada; a ideia original é de Blinn e Newell, 1976). Essa é a projeção específica: uma <b>projeção esférica</b>, que leva cada direção do ambiente a um ponto do círculo. Para achar o ponto, calcula-se a normal da esfera que refletiria o olho na direção <var>r</var>, com o olho fixo em (0, 0, 1):</p>
+
+<div class="eq"><var>m</var> = √(<var>r</var><sub>x</sub>² + <var>r</var><sub>y</sub>² + (<var>r</var><sub>z</sub> + 1)²), &nbsp; <var>u</var> = <var>r</var><sub>x</sub>/(2<var>m</var>) + ½, &nbsp; <var>v</var> = <var>r</var><sub>y</sub>/(2<var>m</var>) + ½</div>
+
+<p>Os problemas do sphere map são conhecidos: vale para um único ponto de vista (se a câmera muda, é preciso refazer o mapa), a amostragem é muito desigual (o que está atrás do objeto fica espremido na borda do círculo, com pouca resolução) e o mapeamento é não linear, então interpolar as coordenadas entre vértices lê texels errados (é preciso calcular por pixel ou subdividir a malha). Por isso, hoje se prefere o <b>cube map</b>. Se o enunciado entende a "esfera envolvente" como um panorama colado numa esfera, a projeção é a <b>latitude-longitude</b> (equirretangular, como um mapa-múndi), indexada pelos ângulos de <var>r</var>: <var>u</var> = atan2(<var>r</var><sub>x</sub>, −<var>r</var><sub>z</sub>)/2π + ½ e <var>v</var> = acos(<var>r</var><sub>y</sub>)/π. Vale citar as duas e dizer qual se usou.</p>
+
+<div class="answer"><strong>Resposta para a prova</strong>
+<p>Supõe-se o ambiente muito distante, então o reflexo depende só da direção. Em cada pixel, calcula-se o vetor refletido <var>r</var> = 2(<var>n</var>·<var>v</var>)<var>n</var> − <var>v</var> (normal e vetor de visão) e usa-se <var>r</var> para ler a cor do ambiente na textura.</p>
+<p>A projeção é a <b>esférica</b> (sphere map): a textura é a imagem de uma esfera espelhada vista de longe, que guarda o ambiente todo num círculo. O ponto é <var>u</var> = <var>r</var><sub>x</sub>/(2<var>m</var>) + ½, <var>v</var> = <var>r</var><sub>y</sub>/(2<var>m</var>) + ½, com <var>m</var> = √(<var>r</var><sub>x</sub>² + <var>r</var><sub>y</sub>² + (<var>r</var><sub>z</sub> + 1)²). Limitações: depende do ponto de vista, amostragem desigual (pouca resolução na borda) e mapeamento não linear (calcular por pixel). (Se a esfera for um panorama, a projeção é latitude-longitude.) O cube map resolve esses problemas.</p></div>
+
+<p class="small"><a href="ambiente.html#sphere">Teoria: sphere mapping →</a> · <a href="ambiente.html#latlong">Teoria: latitude-longitude →</a></p>
+
+<!-- ============================ -->
+<h2 id="balanco">O que esta prova mudou</h2>
+
+<p>As provas de 2024 e 2025 tinham poucas questões longas, sempre com uma situação para resolver. A de 2026 tem sete questões curtas. Quatro são de definição e funcionamento: malha, morph targets, keyframes e rigging. As três de imagem são figuras dos próprios slides ou muito parecidas com elas: a parede do templo é a do slide de normal mapping, a personagem com acne e Peter Panning é a imagem clássica do bias, e o sphere mapping é o do slide de mapeamento de ambiente. Para as próximas, vale revisar as definições básicas de cada capítulo e as figuras de problema e solução da página <a href="imagens.html">Imagem × problema</a>.</p>
+
+<nav class="chapter-nav"><a href="provas.html">← Provas</a><a href="prova2-2025.html">Prova 2 · 2025 →</a></nav>
+</article>
+</main>
+</body>
+</html>
