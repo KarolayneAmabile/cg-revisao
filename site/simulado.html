@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<title>Simulado da substitutiva · Revisão CG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header class="topbar"><nav class="topbar-inner">
+	<a class="brand" href="./">Revisão CG</a>
+	<a class="navlink" href="teoria.html">Teoria</a>
+	<a class="navlink" href="cartoes.html">Cartões</a>
+	<a class="navlink" href="provas.html" aria-current="page">Provas</a>
+</nav></header>
+<main>
+<article class="book rv">
+<p class="small muted" style="font-family:var(--sans);margin-bottom:4px"><a href="provas.html">Provas</a></p>
+<h1>Simulado da substitutiva</h1>
+<p class="lede">Um palpite do que pode cair na prova substitutiva, que cobre as duas partes da matéria. As questões seguem o formato das provas de 2026, que foram mais teóricas: perguntas curtas sobre uma técnica e análise de imagens com defeito. Priorizei o que está ao lado do que já caiu e ainda não foi cobrado.</p>
+
+<p>Como usar: separe <b>1h40</b>, responda no papel sem consultar nada e só depois abra os gabaritos. Cada gabarito traz a resposta do tamanho que dá para escrever na prova, o que não pode faltar nela e o motivo de a questão estar aqui. No fim da página, há o quadro do que já caiu em cada prova.</p>
+
+<nav class="toc panel"><strong>Questões</strong><ol>
+	<li><a href="#q1">Questão 1</a> <span class="muted small">(matéria da Prova 1)</span></li>
+	<li><a href="#q2">Questão 2</a> <span class="muted small">(Prova 1, com imagem)</span></li>
+	<li><a href="#q3">Questão 3</a> <span class="muted small">(Prova 1, com imagem)</span></li>
+	<li><a href="#q4">Questão 4</a> <span class="muted small">(Prova 1)</span></li>
+	<li><a href="#q5">Questão 5</a> <span class="muted small">(matéria da Prova 2)</span></li>
+	<li><a href="#q6">Questão 6</a> <span class="muted small">(Prova 2, com imagem)</span></li>
+	<li><a href="#q7">Questão 7</a> <span class="muted small">(Prova 2, com imagem)</span></li>
+	<li><a href="#q8">Questão 8</a> <span class="muted small">(Prova 2)</span></li>
+	<li><a href="#base">Como o simulado foi montado</a></li>
+</ol></nav>
+
+<!-- ============================ Q1 ============================ -->
+<h2 id="q1">Questão 1</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>No pipeline gráfico, cada vértice de um modelo passa pelas matrizes de Modelo (<em>Model</em>), de Visão (<em>View</em>) e de Projeção (<em>Projection</em>) antes de chegar à tela.</p>
+<p>a) Explique o papel de cada uma das três matrizes, dizendo em que espaço o vértice está antes e depois de cada uma.<br>
+b) Por que essas transformações são representadas por matrizes 4 × 4 (coordenadas homogêneas), e não 3 × 3?<br>
+c) Por que a ordem em que as matrizes são multiplicadas importa? Dê um exemplo.</p></div>
+
+<details class="sheet"><summary>Gabarito</summary>
+<div class="answer"><strong>Resposta esperada</strong>
+<p><b>a)</b> A <b>Model</b> leva o vértice do espaço do <b>objeto</b> (local, em que o modelo foi feito) para o espaço do <b>mundo</b>: posiciona, gira e escala cada objeto na cena, e cada objeto tem a sua. A <b>View</b> leva do <b>mundo</b> para o espaço da <b>câmera</b>: coloca a câmera na origem, olhando para o eixo z negativo. É montada com a posição do olho, o ponto observado e o vetor "para cima", e é a inversa da transformação que posicionaria a câmera no mundo. A <b>Projection</b> leva da <b>câmera</b> para o espaço de <b>recorte</b>: define o volume de visão (na perspectiva, o campo de visão, a razão de aspecto, o near e o far). Depois dela, a divisão pela quarta coordenada deixa tudo o que é visível no cubo de −1 a 1 (NDC), e o viewport converte para pixels da tela.</p>
+<p><b>b)</b> Em 3D, a translação é uma soma e não pode ser escrita como multiplicação por uma matriz 3 × 3. Com a quarta coordenada, translação, rotação, escala e projeção viram todas multiplicações de matrizes 4 × 4, que podem ser <b>compostas numa só</b> e aplicadas a todos os vértices de uma vez. Pontos têm a quarta coordenada 1 e são transladados; direções têm 0 e não são. A projeção perspectiva também usa a quarta coordenada: guarda nela a profundidade, e a divisão por ela faz o que está longe ficar menor.</p>
+<p><b>c)</b> Multiplicação de matrizes <b>não é comutativa</b>. Girar e depois transladar põe o objeto num lugar; transladar e depois girar faz o objeto girar em torno da origem e ir parar em outro lugar. Para girar um objeto em torno do seu próprio centro, é preciso levar o centro à origem, girar e trazer de volta. Com vetores coluna, a matriz mais à direita é a primeira a agir: projeção, vezes visão, vezes modelo, vezes o vértice.</p></div>
+<p><b>Não pode faltar:</b> os espaços de cada passagem (objeto, mundo, câmera, recorte); a translação como motivo das coordenadas homogêneas; um exemplo concreto de ordem trocada.</p>
+<p class="small muted">Por que pode cair: as matrizes caíram como conta nas Provas 1 de 2024 e G1. Em 2026, a prova trocou contas por conceito (a questão do pipeline). A versão conceitual das matrizes é o passo seguinte.</p>
+<p class="small"><a href="prova1.html#espacos">Teoria: os espaços →</a> · <a href="prova1.html#transformacoes">Teoria: coordenadas homogêneas →</a></p>
+</details>
+
+<!-- ============================ Q2 ============================ -->
+<h2 id="q2">Questão 2</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Um dado foi texturizado com um <b>atlas</b>: as seis faces estão desenhadas lado a lado numa única imagem, sem espaço entre elas, e a textura usa mipmapping. Perto da câmera (A), o dado aparece correto. Visto de longe (B, ampliado para mostrar os pixels), surgem linhas de outras cores nas arestas. Em C, o atlas foi refeito e o problema sumiu.</p>
+<p>a) Explique a causa do defeito em B.<br>
+b) O que provavelmente foi mudado no atlas para obter C?<br>
+c) Cite uma vantagem de usar um atlas.</p></div>
+
+<figure class="fig"><img src="img/simu-atlas.webp" alt="Dado vermelho, azul e verde: perto, correto; de longe e ampliado, com linhas amarelas, roxas e cinza nas arestas; de longe com o atlas refeito, sem as linhas" loading="lazy"></figure>
+
+<details class="sheet"><summary>Gabarito</summary>
+<div class="answer"><strong>Resposta esperada</strong>
+<p><b>a)</b> É o <b>sangramento</b> (<em>bleeding</em>) entre as regiões do atlas. Cada nível do mipmap é a média de blocos de texels do nível anterior; nos níveis menores, os texels da borda de uma face já misturam texels da face <b>vizinha no atlas</b>, que não é a vizinha no dado. Além disso, a filtragem bilinear e a trilinear leem os texels em volta da coordenada, e na borda da região leem também o vizinho. Perto da câmera, usa-se o nível 0 e a mistura ocupa menos de um pixel. De longe, os níveis pequenos espalham a cor vizinha até as arestas.</p>
+<p><b>b)</b> Foi colocada uma <b>margem</b> (<em>padding</em>, <em>gutter</em>) em volta de cada face, preenchida com a cor da própria borda, e as coordenadas de textura passaram a usar só a parte interna. A mistura passa a acontecer com a própria cor. A margem precisa crescer com o número de níveis de mipmap usados; outras opções são limitar o nível máximo do mipmap ou usar um <em>array</em> de texturas.</p>
+<p><b>c)</b> O objeto inteiro (ou vários objetos) usa uma textura só: menos trocas de textura e menos chamadas de desenho, e um único arquivo para carregar.</p></div>
+<p><b>Não pode faltar:</b> o nome do defeito; que a mistura vem dos níveis do mipmap e da filtragem nas bordas das regiões; margem como correção.</p>
+<p class="small muted">Por que pode cair: o atlas do dado caiu em 2024 (vantagens e desvantagens), e o mipmap caiu na G1 e em 2026. Juntar os dois com uma imagem de defeito é exatamente o formato de 2026.</p>
+<p class="small"><a href="prova1-2024.html#q1">Prova 1 de 2024: o dado →</a> · <a href="prova1.html#filtragem">Teoria: mipmap →</a></p>
+</details>
+
+<!-- ============================ Q3 ============================ -->
+<h2 id="q3">Questão 3</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>As quatro esferas usam o modelo de iluminação de Phong, com a mesma luz direcional, a mesma câmera e a iluminação calculada por pixel. A esfera A é a referência; em B, C e D, <b>um único parâmetro</b> do material ou da iluminação foi alterado em relação a A. Identifique o parâmetro alterado em cada uma e explique o papel de cada termo do modelo.</p></div>
+
+<figure class="fig"><img src="img/simu-phong.webp" alt="Quatro esferas laranja: A com brilho médio; B com brilho pequeno e intenso; C sem brilho; D com brilho e o lado escuro totalmente preto" loading="lazy"></figure>
+
+<details class="sheet"><summary>Gabarito</summary>
+<div class="answer"><strong>Resposta esperada</strong>
+<p><b>B</b>: o <b>expoente de brilho</b> (<em>shininess</em>) aumentou. O brilho ficou menor e mais concentrado, como numa superfície mais polida (plástico liso, metal).</p>
+<p><b>C</b>: o <b>coeficiente especular</b> foi zerado. Sem brilho, o material fica fosco, só com ambiente e difusa; a cor e o sombreamento difuso não mudam.</p>
+<p><b>D</b>: a <b>luz ambiente</b> foi zerada. O lado oposto à luz fica totalmente preto, porque, no modelo local, o que não recebe luz direta não recebe nada.</p>
+<p><b>Os termos</b>: a <b>ambiente</b> é uma luz constante, igual em toda a superfície, que imita a luz rebatida pelo ambiente. A <b>difusa</b> depende só do ângulo entre a normal e a direção da luz (mais forte de frente, nula de raspão) e é igual para qualquer observador: é a cor "fosca" do objeto. A <b>especular</b> depende do ângulo entre a direção em que a luz é refletida e a direção do olho: o brilho aparece onde o reflexo aponta para o observador e se move quando ele se move; o expoente controla o tamanho do brilho e o coeficiente, a intensidade.</p></div>
+<p><b>Não pode faltar:</b> os três parâmetros (expoente, coeficiente especular, ambiente); que a especular depende do observador e a difusa não.</p>
+<p class="small muted">Por que pode cair: o modelo de Phong caiu em 2026 só em texto, e Gouraud × Phong caiu na G1 com imagem. Uma comparação de imagens sobre os termos do modelo é a cara do formato novo.</p>
+<p class="small"><a href="prova1.html#phong">Teoria: Phong →</a></p>
+</details>
+
+<!-- ============================ Q4 ============================ -->
+<h2 id="q4">Questão 4</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Explique o que é <em>aliasing</em> em computação gráfica, por que ele acontece e como ele se manifesta nas bordas dos polígonos e nas texturas. Descreva duas técnicas de <em>antialiasing</em>, com uma vantagem e uma desvantagem de cada.</p></div>
+
+<details class="sheet"><summary>Gabarito</summary>
+<div class="answer"><strong>Resposta esperada</strong>
+<p><b>O que é e por que acontece</b>: a imagem é uma grade de pixels, e a cor de cada pixel é decidida por uma amostra da cena. Quando a cena tem detalhes menores que um pixel, a amostragem é insuficiente (o limite de Nyquist: só se representa bem o que varia no máximo a cada dois pixels), e esses detalhes aparecem como padrões falsos.</p>
+<p><b>Como aparece</b>: nas <b>bordas</b>, como serrilhado (degraus de escada), linhas finas que viram tracejados e objetos pequenos que piscam quando a câmera se move. Nas <b>texturas</b>, na minificação: muitos texels caem num pixel e só um é lido, o que produz moiré e cintilação ao longe.</p>
+<p><b>Técnicas</b> (duas, entre):</p>
+<ul>
+<li><b>Supersampling (SSAA)</b>: várias amostras por pixel, cada uma com a cor calculada, e a média. Vantagem: corrige tudo (bordas, texturas, brilhos). Desvantagem: o custo é multiplicado pelo número de amostras.</li>
+<li><b>MSAA</b>: várias amostras de cobertura e profundidade, mas a cor é calculada uma vez por pixel. Vantagem: bem mais barato, suaviza as bordas dos triângulos. Desvantagem: não resolve o aliasing dentro do triângulo (texturas, brilhos).</li>
+<li><b>Pós-processamento (FXAA, SMAA)</b>: detecta as bordas na imagem pronta e as suaviza. Vantagem: muito barato e independente da cena. Desvantagem: borra a imagem e falha em detalhes finos.</li>
+<li><b>Mipmap</b>, para texturas: pré-filtra a textura em versões menores. Vantagem: barato, só um terço a mais de memória. Desvantagem: borra superfícies vistas de raspão (pede o anisotrópico).</li>
+</ul></div>
+<p><b>Não pode faltar:</b> amostragem insuficiente como causa; um exemplo em borda e um em textura; duas técnicas com prós e contras.</p>
+<p class="small muted">Por que pode cair: todas as Provas 1 tiveram filtragem (o filtro do João em 2024, a textura borrada na G1, magnificação e minificação em 2026). O aliasing é o conceito por trás de tudo isso e está nos slides e no livro.</p>
+<p class="small"><a href="prova1.html#aliasing">Teoria: aliasing →</a></p>
+</details>
+
+<!-- ============================ Q5 ============================ -->
+<h2 id="q5">Questão 5</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Na animação 3D, as rotações das juntas de um personagem costumam ser armazenadas como <b>quatérnios</b>, e não como ângulos de Euler.</p>
+<p>a) Explique o problema de <em>gimbal lock</em> que ocorre com ângulos de Euler.<br>
+b) Por que interpolar rotações componente a componente (com ângulos de Euler ou com matrizes) produz resultados ruins entre dois keyframes?<br>
+c) Explique como o SLERP resolve a interpolação de rotações e compare-o com o LERP normalizado (NLERP).</p></div>
+
+<details class="sheet"><summary>Gabarito</summary>
+<div class="answer"><strong>Resposta esperada</strong>
+<p><b>a)</b> Com ângulos de Euler, a orientação é uma sequência de três rotações em torno de eixos, numa ordem fixa (como os anéis de um cardã). Quando a rotação do meio chega a 90°, os eixos da primeira e da terceira ficam <b>alinhados</b>: girar um ou o outro produz o mesmo movimento, e perde-se um grau de liberdade. Para girar na direção perdida, os três ângulos precisam mudar bruscamente.</p>
+<p><b>b)</b> Interpolando <b>ângulos</b>, o caminho entre duas orientações não é o mais curto, sai torto, tem velocidade irregular e pode dar voltas desnecessárias (de 350° para 10°, passa por 180°). Interpolando <b>matrizes</b> elemento a elemento, a média de duas rotações não é uma rotação: o objeto encolhe e se deforma no meio do caminho.</p>
+<p><b>c)</b> Um quatérnio de tamanho 1 representa uma rotação (um eixo e um ângulo) com 4 números, como um ponto sobre uma esfera em 4 dimensões. O <b>SLERP</b> interpola pelo <b>arco</b> dessa esfera: todo resultado intermediário é uma rotação válida, o caminho é o mais curto (trocando o sinal de um dos quatérnios, se necessário) e a <b>velocidade angular é constante</b>. O <b>NLERP</b> interpola em linha reta e normaliza: percorre o mesmo caminho e é mais barato, mas a velocidade não é constante (mais rápida no meio). Com keyframes próximos, a diferença é pequena, e muitos motores usam o NLERP.</p></div>
+<p><b>Não pode faltar:</b> eixos alinhados e perda de um grau de liberdade; deformação ao interpolar matrizes; arco e velocidade constante no SLERP.</p>
+<p class="small muted">Por que pode cair: animação caiu em todas as Provas 2 (tempo e glTF em 2024; MD2 e skinning em 2025; morph targets, keyframes e rigging em 2026). A interpolação de rotações apareceu dentro da resposta de keyframes de 2026, mas nunca como questão própria, e os slides dedicam várias figuras a ela.</p>
+<p class="small"><a href="animacao.html#euler">Teoria: Euler →</a> · <a href="animacao.html#quaternios">Teoria: quatérnios →</a></p>
+</details>
+
+<!-- ============================ Q6 ============================ -->
+<h2 id="q6">Questão 6</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Uma <b>sombra planar</b> foi feita projetando a geometria da mesa sobre o plano do chão, a partir da posição da luz, e desenhando o resultado em preto semitransparente. A imagem A tem dois defeitos que não aparecem em B.</p>
+<p>a) Identifique os dois defeitos de A e explique a causa de cada um.<br>
+b) Que recurso do pipeline foi usado para obter B, e como?<br>
+c) Cite duas limitações da sombra planar em relação ao shadow mapping.</p></div>
+
+<figure class="fig"><img src="img/simu-planar.webp" alt="Mesa azul sobre um chão claro: em A a sombra passa da borda do chão e fica no ar, e é mais escura onde as partes se sobrepõem; em B a sombra fica só no chão e uniforme" loading="lazy"></figure>
+
+<details class="sheet"><summary>Gabarito</summary>
+<div class="answer"><strong>Resposta esperada</strong>
+<p><b>a)</b> <b>A sombra passa da borda do chão</b> e fica "flutuando" sobre o fundo: a projeção achata a geometria sobre o plano infinito do chão, e nada a limita ao polígono do chão. <b>A sombra é mais escura em algumas regiões</b> (mistura dupla): cada triângulo projetado é misturado sobre o que já foi desenhado. Num sólido, cada ponto da sombra é coberto por pelo menos duas faces (a de cima e a de baixo do tampo), e onde o pé e o tampo se sobrepõem, por mais ainda. O mesmo pixel é escurecido várias vezes.</p>
+<p><b>b)</b> O <b>stencil buffer</b>. Primeiro desenha-se o chão, gravando 1 no stencil nos pixels dele. Depois desenha-se a sombra com o teste "só onde o stencil vale 1", e cada pixel de sombra desenhado troca o stencil para 0 (ou o incrementa). Assim, a sombra fica só dentro do chão e cada pixel é escurecido uma vez. Também se usa um deslocamento de profundidade (<code>glPolygonOffset</code>) para a sombra, que está no mesmo plano do chão, não piscar com ele (z-fighting).</p>
+<p><b>c)</b> Duas entre: só funciona sobre <b>planos</b> (não projeta em superfícies curvas nem em outros objetos); o objeto <b>não sombreia a si mesmo</b>; a geometria precisa ser redesenhada para cada plano e cada luz; a sombra é dura; com a luz abaixo do topo do objeto, aparece uma sombra falsa (antissombra).</p></div>
+<p><b>Não pode faltar:</b> os dois defeitos com as causas; o stencil limitando ao chão e evitando a mistura repetida.</p>
+<p class="small muted">Por que pode cair: sombras caíram em todas as Provas 2, sempre com shadow mapping (lanterna em 2024, PCF e VSM em 2025, acne e bias em 2026). A sombra planar e o stencil estão nos slides e são a parte das sombras ainda não cobrada; o formato "defeito, causa e correção" repete o do acne de 2026.</p>
+<p class="small"><a href="sombras.html#planares">Teoria: sombras planares →</a></p>
+</details>
+
+<!-- ============================ Q7 ============================ -->
+<h2 id="q7">Questão 7</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>As três esferas foram renderizadas com o mesmo mapa de ambiente (um céu e um chão xadrez ao infinito), lido em cada pixel numa direção calculada no fragment shader.</p>
+<p>a) Que direção é usada em A e em B, e que tipo de material cada uma simula?<br>
+b) C combina as duas: explique o efeito Fresnel e por que ele deixa C mais realista.<br>
+c) Que limitação do mapeamento de ambiente impede que a esfera reflita corretamente um objeto que estivesse logo ao lado dela?</p></div>
+
+<figure class="fig"><img src="img/simu-env.webp" alt="Três esferas sobre um fundo de céu e chão xadrez: A espelhada, B transparente com o chão distorcido dentro, C transparente no centro e espelhada nas bordas" loading="lazy"></figure>
+
+<details class="sheet"><summary>Gabarito</summary>
+<div class="answer"><strong>Resposta esperada</strong>
+<p><b>a)</b> A usa a <b>reflexão</b>: a direção do olho é refletida em torno da normal, e lê-se o ambiente nessa direção. Simula um espelho ou metal cromado (o céu aparece em cima e o chão embaixo, comprimidos nas bordas). B usa a <b>refração</b>: a direção do olho é desviada ao entrar no material, de acordo com a razão entre os índices de refração (lei de Snell; vidro, cerca de 1,5). Simula vidro ou água; em geral, só a primeira refração é calculada, o que é uma aproximação.</p>
+<p><b>b)</b> Pelo <b>efeito Fresnel</b>, a fração da luz que é refletida depende do ângulo de visão: olhando de frente, quase tudo atravessa e a reflexão é fraca; de raspão, quase tudo é refletido. C mistura reflexão e refração com esse peso: o centro é transparente e as bordas são espelhadas, como um copo d'água ou a superfície de um lago.</p>
+<p><b>c)</b> O mapa de ambiente supõe que o ambiente está <b>infinitamente longe</b>: só a direção importa, e a posição do ponto é ignorada. Objetos próximos aparecem no lugar errado (ou nem aparecem, se não estiverem no mapa), e o objeto não reflete a si mesmo. Para objetos que se movem, renderiza-se o cube map a partir da posição do objeto a cada quadro (cube map dinâmico, como no carro da Prova 2 de 2025); para exatidão, ray tracing.</p></div>
+<p><b>Não pode faltar:</b> reflexão × refração e o material de cada uma; Fresnel dependendo do ângulo; ambiente infinitamente distante como limitação.</p>
+<p class="small muted">Por que pode cair: mapeamento de ambiente caiu em 2025 (reflexo no carro, com cube map) e em 2026 (sphere mapping). Refração e Fresnel estão nos mesmos slides e são a próxima peça do assunto.</p>
+<p class="small"><a href="ambiente.html#refracao">Teoria: refração →</a> · <a href="ambiente.html#cubo">Teoria: cube map →</a></p>
+</details>
+
+<!-- ============================ Q8 ============================ -->
+<h2 id="q8">Questão 8</h2>
+
+<div class="exam"><strong>Enunciado</strong>
+<p>Uma peça mecânica com um furo pode ser representada por fronteira (<em>B-rep</em>), por geometria sólida construtiva (<em>CSG</em>) ou por enumeração espacial (<em>voxels</em> ou <em>octree</em>).</p>
+<p>a) Explique como cada representação descreve o objeto.<br>
+b) Para cada uma, cite uma vantagem e uma desvantagem.<br>
+c) Qual delas a GPU desenha diretamente, e o que é preciso fazer com as outras para exibi-las?</p></div>
+
+<details class="sheet"><summary>Gabarito</summary>
+<div class="answer"><strong>Resposta esperada</strong>
+<p><b>a)</b> <b>B-rep</b>: descreve só a superfície, por vértices, arestas e faces e por quem se liga a quem (a malha poligonal). <b>CSG</b>: uma árvore com primitivas nas folhas (cubo, cilindro, esfera) e operações booleanas e transformações nos nós; a peça é "um bloco menos um cilindro". <b>Enumeração espacial</b>: o espaço é dividido em células (voxels), marcadas como cheias ou vazias; a <b>octree</b> divide o cubo em 8 e só continua subdividindo as células parcialmente cheias, economizando memória.</p>
+<p><b>b)</b></p>
+<ul>
+<li><b>B-rep</b>: + é o que se desenha, eficiente, permite texturas e edição local da superfície; − operações booleanas são difíceis, é preciso garantir que a malha seja válida (fechada, manifold) e o interior não é representado.</li>
+<li><b>CSG</b>: + compacto, exato, sempre válido e fácil de editar (mudar o raio do furo); testar se um ponto está dentro é fácil; − para exibir, é preciso avaliar a árvore, e formas orgânicas são difíceis de descrever.</li>
+<li><b>Voxels e octree</b>: + representam o interior (tomografias, simulação), booleanas triviais, bons para terrenos destrutíveis; − a memória cresce muito com a resolução, e superfícies inclinadas ficam em degraus.</li>
+</ul>
+<p><b>c)</b> A GPU desenha <b>triângulos</b>, ou seja, a B-rep triangulada. A CSG precisa ser convertida em malha (avaliando a árvore) ou desenhada por ray casting. Os voxels precisam ter a superfície extraída como malha (por exemplo, com o marching cubes) ou ser desenhados por ray marching ou como cubos.</p></div>
+<p><b>Não pode faltar:</b> superfície × árvore de booleanas × células; uma vantagem e uma desvantagem de cada; triângulos como o que a GPU desenha.</p>
+<p class="small muted">Por que pode cair: em 2026 caiu a malha poligonal, que é a B-rep. O capítulo de modelagem dos slides compara as representações, com figuras de CSG, octree e voxels, que ainda não caíram.</p>
+<p class="small"><a href="modelagem.html#comparacao">Teoria: comparação das representações →</a></p>
+</details>
+
+<!-- ============================ base ============================ -->
+<h2 id="base">Como o simulado foi montado</h2>
+
+<p>As seis provas anteriores, por assunto, e a aposta para cada um. É um palpite: as provas de 2026 já mostraram que o formato pode mudar.</p>
+
+<div class="tbl"><table>
+<thead><tr><th>Assunto</th><th>Já caiu</th><th>Aposta</th></tr></thead>
+<tbody>
+<tr><td>Matrizes e câmera</td><td>Conta das matrizes (P1 2024, P1 G1)</td><td>Versão conceitual (Q1)</td></tr>
+<tr><td>Texturas</td><td>Dado e atlas (P1 2024), rua (P1 G1), mirrored repeat (P1 2026)</td><td>Defeito do atlas com mipmap (Q2)</td></tr>
+<tr><td>Iluminação</td><td>Gouraud × Phong (P1 G1), Phong (P1 2026)</td><td>Efeito de cada parâmetro (Q3)</td></tr>
+<tr><td>Filtragem</td><td>Filtro do João (P1 2024), textura borrada (P1 G1), magnificação e minificação (P1 2026)</td><td>Aliasing em geral (Q4)</td></tr>
+<tr><td>Animação</td><td>Tempo e glTF (P2 2024), MD2 e skinning (P2 2025), morph, keyframes e rigging (P2 2026)</td><td>Quatérnios e gimbal lock (Q5)</td></tr>
+<tr><td>Sombras</td><td>Lanterna (P2 2024), PCF e VSM (P2 2025), acne e bias (P2 2026)</td><td>Sombra planar e stencil (Q6)</td></tr>
+<tr><td>Ambiente</td><td>Cube map no carro (P2 2025), normal map e sphere map (P2 2026)</td><td>Refração e Fresnel (Q7)</td></tr>
+<tr><td>Modelagem e glTF</td><td>LOD e streaming (P2 2025), malha poligonal (P2 2026)</td><td>Representações de sólidos (Q8)</td></tr>
+</tbody></table></div>
+
+<p><b>Também vale revisar</b>, porque são vizinhos diretos do que já caiu: shadow volumes e cascatas (CSM); o candy wrapper do skinning linear e o dual quaternion; z-buffer e z-fighting; normais com escala não uniforme; interpolação com correção perspectiva; estrutura do glTF. Todos estão na <a href="revisao-completa.html">Revisão completa</a>.</p>
+
+<nav class="chapter-nav"><a href="provas.html">← Provas</a><a href="revisao-completa.html">Revisão completa →</a></nav>
+</article>
+</main>
+</body>
+</html>
