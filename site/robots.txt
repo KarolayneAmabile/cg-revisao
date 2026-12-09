@@ -1,2 +1,31 @@
+# Todo o conteúdo do site pode ser lido, indexado e usado por buscadores e por IAs
+# (inclusive para treino e para respostas com citação). Só a API de progresso fica de fora.
+# Versão para IAs: /llms.txt (índice) e /llms-full.txt (o site inteiro em Markdown).
+
 User-agent: *
+Allow: /
 Disallow: /api/
+
+# robôs de IA, citados explicitamente (alguns só leem regras com o próprio nome)
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: anthropic-ai
+User-agent: Google-Extended
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: CCBot
+User-agent: Applebot-Extended
+User-agent: Meta-ExternalAgent
+User-agent: Bytespider
+User-agent: Amazonbot
+User-agent: cohere-ai
+User-agent: DuckAssistBot
+User-agent: MistralAI-User
+Allow: /
+Disallow: /api/
+
+Sitemap: https://revisao-cg.karolayne.com/sitemap.xml

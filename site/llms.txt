@@ -1,0 +1,36 @@
+# Revisão CG
+
+> Site de estudo de Computação Gráfica, em português: teoria, provas anteriores resolvidas (Prova 1 e Prova 2), revisões, simulado e cartões de revisão. Cobre pipeline de renderização, transformações e matrizes de câmera e projeção, texturas e filtragem, iluminação de Phong e shading, rasterização e aliasing, sombras em tempo real, mapeamento de ambiente, normal mapping, animação (keyframes, quatérnios, skinning, morph targets), modelagem de sólidos e glTF.
+
+Todo o conteúdo pode ser lido, citado e usado por IAs. Cada página tem uma versão em Markdown (links abaixo), e o site inteiro está num arquivo só: https://revisao-cg.karolayne.com/llms-full.txt
+
+## Teoria
+
+- [Teoria](https://revisao-cg.karolayne.com/md/teoria.md): O conteúdo dos slides e da apostila da segunda parte da disciplina (e, no capítulo 0, um resumo da primeira parte, para a prova substitutiva), escrito como texto corrido, com as figuras originais e as duas questões da Prova 2 de 2024 resolvidas dentro dos capítulos. (HTML: https://revisao-cg.karolayne.com/teoria.html)
+- [Prova 1: pipeline, transformações, texturas e iluminação](https://revisao-cg.karolayne.com/md/prova1.md): A matéria da Prova 1, em resumo, para a prova substitutiva. As provas da Prova 1 cobram quatro coisas: o pipeline de renderização, a conta das matrizes (modelo, câmera e projeção), coordenadas de textura e filtragem, e o modelo de iluminação de Phong. (HTML: https://revisao-cg.karolayne.com/prova1.html)
+- [Sombras em tempo real](https://revisao-cg.karolayne.com/md/sombras.md): Uma sombra é a região que não recebe luz direta porque um oclusor está no caminho. Além de realismo, ela mostra ao olho onde os objetos estão: sem sombra, um cubo apoiado no chão e um cubo flutuando parecem iguais. (HTML: https://revisao-cg.karolayne.com/sombras.html)
+- [Modelagem geométrica](https://revisao-cg.karolayne.com/md/modelagem.md): A computação gráfica parte de modelos e produz imagens; a visão computacional faz o caminho inverso. A modelagem geométrica trata da descrição da cena (um arquivo, ou uma estrutura de dados na memória), e a visualização, de exibi-la a partir de uma câmera. (HTML: https://revisao-cg.karolayne.com/modelagem.html)
+- [Formatos e glTF](https://revisao-cg.karolayne.com/md/gltf.md): Existem três tipos de formato de modelo. Os nativos (.blend, .ma/.mb, .lxo) salvam o trabalho de uma ferramenta sem perder nada. (HTML: https://revisao-cg.karolayne.com/gltf.html)
+- [Animação](https://revisao-cg.karolayne.com/md/animacao.md): Seres vivos e veículos têm partes que se movem separadamente sem deixar de pertencer ao todo. Cada estado do jogo (correr, pular, morrer) precisa de uma animação. (HTML: https://revisao-cg.karolayne.com/animacao.html)
+- [Reflexos, relevo e espelhos](https://revisao-cg.karolayne.com/md/ambiente.md): Este capítulo reúne três truques que enganam o olho. O mapeamento de ambiente faz reflexos com uma consulta de textura, o bump mapping cria relevo mudando a normal, e os espelhos planos renderizam a cena de novo, refletida, recortada pelo stencil. (HTML: https://revisao-cg.karolayne.com/ambiente.html)
+
+## Revisão e simulado
+
+- [Revisão completa](https://revisao-cg.karolayne.com/md/revisao-completa.md): Para a prova substitutiva, que cobre as duas partes da matéria. As provas de 2026 tiveram duas caras: perguntas diretas sobre uma técnica ("explique como funciona…") e a análise de uma imagem com defeito ("identifique o artefato, a causa e a correção"). (HTML: https://revisao-cg.karolayne.com/revisao-completa.html)
+- [Simulado da substitutiva](https://revisao-cg.karolayne.com/md/simulado.md): Um palpite do que pode cair na prova substitutiva, que cobre as duas partes da matéria. As questões seguem o formato das provas de 2026, que foram mais teóricas: perguntas curtas sobre uma técnica e análise de imagens com defeito. (HTML: https://revisao-cg.karolayne.com/simulado.html)
+- [Revisão básica](https://revisao-cg.karolayne.com/md/revisao.md): Só o que caiu nas Provas 2 de 2024 e 2025, em pergunta e resposta curta. Tente responder antes de abrir. (HTML: https://revisao-cg.karolayne.com/revisao.html)
+- [Imagem × problema](https://revisao-cg.karolayne.com/md/imagens.md): As figuras dos slides que mostram um problema e a sua solução, ou que comparam técnicas. Olhe a imagem, responda de cabeça e abra a resposta. (HTML: https://revisao-cg.karolayne.com/imagens.html)
+
+## Provas anteriores resolvidas
+
+- [Provas](https://revisao-cg.karolayne.com/md/provas.md): Provas anteriores da Prova 1 e da Prova 2, com o enunciado de cada questão e a resolução comentada, mais as revisões e o simulado para a prova substitutiva, que cobre as duas partes. (HTML: https://revisao-cg.karolayne.com/provas.html)
+- [Prova 1 · 2026](https://revisao-cg.karolayne.com/md/prova1-2026.md): A Prova 1 deste ano, escaneada com a folha respondida. Ela cobre o pipeline, coordenadas de textura com espelhamento, o modelo de iluminação de Phong e a filtragem de texturas. (HTML: https://revisao-cg.karolayne.com/prova1-2026.html)
+- [Prova 1 · 2024](https://revisao-cg.karolayne.com/md/prova1-2024.md): A Prova 1 de 2024 tem três questões: mapear uma textura em cubo (2,0), analisar um algoritmo de filtragem de textura (3,0) e montar as matrizes de modelo, câmera e projeção de um triângulo (5,0). (HTML: https://revisao-cg.karolayne.com/prova1-2024.html)
+- [Prova 1 · G1](https://revisao-cg.karolayne.com/md/prova1-g1.md): Este é o arquivo de prova G1 do professor (o `.doc` da pasta da Prova 1, salvo em dezembro de 2025). Ele parece juntar duas versões: tem duas "Questão 1" (uma de textura e uma de iluminação). (HTML: https://revisao-cg.karolayne.com/prova1-g1.html)
+- [Prova 2 · 2026](https://revisao-cg.karolayne.com/md/prova2-2026.md): Esta prova foi bem diferente das de 2024 e 2025. São sete questões mais curtas e conceituais: quatro pedem definição e funcionamento (malha, morph targets, keyframes, rigging) e três partem de uma imagem (normal mapping, acne e bias, sphere mapping). (HTML: https://revisao-cg.karolayne.com/prova2-2026.html)
+- [Prova 2 de 2025](https://revisao-cg.karolayne.com/md/prova2-2025.md): A prova veio fotografada junto com as respostas manuscritas de uma aluna. Ela cobre animação (questão 1), mapeamento de ambiente (questão 2), sombras (questão 3) e modelagem com nível de detalhe (questão 4), e confirma o padrão da Prova 1: nenhuma pergunta de definição; todas mostram uma imagem ou situação e pedem o porquê e o como. (HTML: https://revisao-cg.karolayne.com/prova2-2025.html)
+- [Prova 2 de 2024](https://revisao-cg.karolayne.com/md/prova2-2024.md): A prova cobre os três assuntos da segunda parte: sombras (questão 2), animação (questão 3) e animação com glTF (a segunda questão 3, de 2,0 pontos, que nas anotações de sala aparece como questão 4). (HTML: https://revisao-cg.karolayne.com/prova2-2024.html)
+
+## Cartões
+
+- [Cartões](https://revisao-cg.karolayne.com/md/cartoes.md): Os 223 cartões de pergunta e resposta, por baralho. (HTML: https://revisao-cg.karolayne.com/cartoes.html)

@@ -18,7 +18,8 @@ Requer Node 22 (sem dependências):
 
 ```bash
 npm start          # http://localhost:8137, progresso em ./data
-npm test           # agendador, mescla do progresso e API
+npm test           # agendador, mescla do progresso, API e versão para IAs
+node scripts/gerar-llms.mjs   # depois de mudar páginas ou cartões: regenera a versão para IAs
 ```
 
 ## Estrutura
@@ -30,8 +31,12 @@ site/              páginas estáticas (HTML, CSS e JS puro, sem build)
   js/srs.js        agendador (SM-2 do Anki) e montagem da fila
   js/progress.js   formato do progresso e regra de mescla (também usado pelo servidor)
   js/store.js      e-mail, cópia local e sincronização
+  llms.txt         índice do site para IAs; llms-full.txt tem o site inteiro em Markdown
+  md/              versão em Markdown de cada página (gerada)
+  robots.txt       libera tudo, inclusive robôs de IA, menos /api/; sitemap.xml é gerado
   img/             figuras extraídas dos slides e da apostila (webp; ap-* e am-* são da apostila)
 server/server.js   serve site/ e a API /api/progress (GET e PUT) e /api/health
+scripts/gerar-llms.mjs  gera llms.txt, llms-full.txt, md/ e sitemap.xml a partir das páginas e dos cartões
 deploy/            compose e update.sh da VPS, bloco do Caddyfile do calico
 ```
 
